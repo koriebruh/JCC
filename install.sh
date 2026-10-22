@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# JCC — one-shot Claude Code setup (plugins, skills, CLI tools, MCP, global CLAUDE.md).
+# Idempotent: re-run any time to install missing pieces or update.
+#
+#   ./install.sh                  # everything
+#   ./install.sh plugins mcp      # only some sections
+#   ./install.sh --dry-run        # print commands, change nothing
+#
+# Sections: prereqs plugins tools skills mcp jcc claude-md
+# To add/remove something, edit the lists below — nothing else needs to change.
+set -uo pipefail
+
+# ---------------------------------------------------------------- lists ---
+
+# Plugin marketplaces (GitHub owner/repo).
+MARKETPLACES=(
+  anthropics/claude-plugins-official
+  https://github.com/affaan-m/ECC.git
+  kepano/obsidian-skills
+  JuliusBrussee/caveman
+  ruvnet/ruflo
+  alibaba/open-code-review
+  nextlevelbuilder/ui-ux-pro-max-skill
+  tester-army/e2e
+  # personal extras
+  DietrichGebert/ponytail
+  Owl-Listener/designer-skills
+  forrestchang/andrej-karpathy-skills
+)
+
+# Plugins as name@marketplace.
+PLUGINS=(
+  # core list
+  playwright@claude-plugins-official
+  context7@claude-plugins-official      # MCP: Context7 docs
+  vercel@claude-plugins-official        # MCP: Vercel
+  ecc@ecc
+  obsidian@obsidian-skills
+  caveman@caveman
+  e2e@e2e
+  open-code-review@open-code-review
+  ui-ux-pro-max@ui-ux-pro-max-skill
+  ruflo-core@ruflo
+  ruflo-agentdb@ruflo
+  ruflo-agntcy@ruflo
+  ruflo-browser@ruflo
+  ruflo-federation@ruflo
+  ruflo-goals@ruflo
+  ruflo-intelligence@ruflo
+  ruflo-loop-workers@ruflo
+  ruflo-rag-memory@ruflo
+  ruflo-swarm@ruflo                     # swarm-init skill: coordination for parallel workers
+  # official Claude Code plugins
+  superpowers@claude-plugins-official
+  code-review@claude-plugins-official
+  code-simplifier@claude-plugins-official
+  feature-dev@claude-plugins-official
+  frontend-design@claude-plugins-official
+  security-guidance@claude-plugins-official
+  claude-md-management@claude-plugins-official
+  claude-code-setup@claude-plugins-official
+  skill-creator@claude-plugins-official
+  chrome-devtools-mcp@claude-plugins-official
+  gopls-lsp@claude-plugins-official     # Go LSP, needs `gopls` on PATH
+  # personal extras — delete what you don't want
+  # (claude-mem left out on purpose: its auto-injected memory degrades answers)
+  ponytail@ponytail
+  andrej-karpathy-skills@karpathy-skills
+  ui-design@designer-skills
+  ux-strategy@designer-skills
+  interaction-design@designer-skills
+  visual-critique@designer-skills
+  design-research@designer-skills
+  design-strategy@designer-skills
+  inclusive-personas@designer-skills
+  leadership-craft@designer-skills
+)
+
+# Skills installed with the `skills` CLI (npx skills add <repo>).
+SKILL_REPOS=(
+  tt-a1i/archify
+  firecrawl/anydoc
+)
+
+REVERSE_SKILL_REPO=https://github.com/zhaoxuya520/reverse-skill.git
+SRC_DIR="${JCC_SRC_DIR:-$HOME/.local/share/jcc}"   # where cloned repos live
+CLAUDE_DIR="$HOME/.claude"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# -------------------------------------------------------------- helpers ---
+
+DRY_RUN=0
+FAILED=()
+
+log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[33m  ! %s\033[0m\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# run <cmd...>: echo, execute, remember failures but keep going.
+run() {
+  printf '  $ %s\n' "$*"
+  [ "$DRY_RUN" = 1 ] && return 0
+  "$@" || { warn "failed: $*"; FAILED+=("$*"); return 1; }
+}
+
+# ------------------------------------------------------------- sections ---
+
+prereqs() {
+  log "prereqs"
+  have git  || { warn "git missing — install it first"; FAILED+=(git); }
+  have node || { warn "Node.js >= 22 missing — install via nvm/fnm/brew first"; FAILED+=(node); }
+  have claude || run npm install -g @anthropic-ai/claude-code
+  have uv   || run sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+  export PATH="$HOME/.local/bin:$PATH"
+
+  if ! have gh; then
+    if   have brew; then run brew install gh
+    elif have dnf;  then run sudo dnf install -y gh
+    elif have apt;  then run sudo apt install -y gh
+    else warn "install GitHub CLI manually: https://cli.github.com"; FAILED+=(gh); fi
+  fi
+  gh auth status >/dev/null 2>&1 || warn "run 'gh auth login' after setup"
+}
+
+plugins() {
+  log "plugin marketplaces"
+  for m in "${MARKETPLACES[@]}"; do run claude plugin marketplace add "$m"; done
+  run claude plugin marketplace update
+  log "plugins"
+  for p in "${PLUGINS[@]}"; do run claude plugin install "$p" --scope user; done
+}
+
+tools() {
+  log "CLI tools"
+  # Browser Harness — drives your real Chrome (logins, dashboards, QA).
+  run uv tool install --python 3.12 --upgrade browser-harness &&
+    run mkdir -p "$CLAUDE_DIR/skills/browser-harness" &&
+    { [ "$DRY_RUN" = 1 ] || browser-harness skill > "$CLAUDE_DIR/skills/browser-harness/SKILL.md"; }
+
+  # Graphify — any input to knowledge graph; registers its own skill.
+  run uv tool install --upgrade graphifyy && run graphify install --platform claude
+
+  # Agent Reach — read Twitter/Reddit/YouTube/etc.; registers its own skill.
+  # Installed some other way (e.g. pipx) → keep it; uv would refuse to overwrite the executable.
+  if uv tool list 2>/dev/null | grep -q '^agent-reach ' || ! have agent-reach; then
+    run uv tool install --upgrade https://github.com/Panniantong/agent-reach/archive/main.zip
+  fi
+  have agent-reach && run agent-reach skill --install
+
+  # GitNexus — code knowledge graph + MCP. Per project: `gitnexus analyze`.
+  run npm install -g gitnexus@latest &&
+    { claude mcp get gitnexus >/dev/null 2>&1 || run gitnexus setup; }
+
+  # AnyDoc — any document to Markdown (skill comes from SKILL_REPOS).
+  run npm install -g @firecrawl/anydoc
+
+  # Playwright browsers for the playwright plugin / e2e.
+  run npx -y playwright install chromium
+
+  # Ruflo MCP starts via npx; warm the cache so the first session doesn't time out.
+  # A half-written npx cache (ENOTEMPTY, e.g. two sessions installing at once) breaks it: drop it and retry.
+  if [ "$DRY_RUN" = 1 ] || ! npx -y @claude-flow/cli@latest --version >/dev/null 2>&1; then
+    for d in "$HOME"/.npm/_npx/*/node_modules/@claude-flow/cli; do
+      [ -d "$d" ] && run rm -rf "${d%/node_modules/@claude-flow/cli}"
+    done
+    run npx -y @claude-flow/cli@latest --version
+  fi
+
+  # REA — reverse-engineering MCP + workflow instructions (interactive; skipped once registered).
+  claude mcp get rea >/dev/null 2>&1 || run npx -y rea-agents@latest setup
+
+  # Wigolo — local search/research engine + skills (~1.5 GB download).
+  claude mcp get wigolo >/dev/null 2>&1 || run npx -y wigolo init --agents=claude-code
+}
+
+skills() {
+  log "skills"
+  for r in "${SKILL_REPOS[@]}"; do run npx -y skills add "$r" -g -a claude-code -y; done
+
+  # reverse-skill: clone/update, link each sub-skill + root router.
+  local dir="$SRC_DIR/reverse-skill"
+  if [ -d "$dir/.git" ]; then run git -C "$dir" pull --ff-only
+  else run git clone --depth 1 "$REVERSE_SKILL_REPO" "$dir"; fi
+  [ "$DRY_RUN" = 1 ] && return
+  # Old installs linked the whole dir here; replace with a real dir holding only the router.
+  [ -L "$CLAUDE_DIR/skills/reverse-skill" ] && rm "$CLAUDE_DIR/skills/reverse-skill"
+  mkdir -p "$CLAUDE_DIR/skills/reverse-skill"
+  ln -sfn "$dir/skills/SKILL.md" "$CLAUDE_DIR/skills/reverse-skill/SKILL.md"
+  for s in "$dir"/skills/*/SKILL.md; do
+    s="$(dirname "$s")"
+    ln -sfn "$s" "$CLAUDE_DIR/skills/$(basename "$s")"
+  done
+}
+
+jcc() {
+  # This repo is a local marketplace: the plugin loads in place, so `git pull` updates it.
+  log "JCC pipeline plugin (/jcc:*)"
+  run claude plugin marketplace add "$HERE" && run claude plugin install jcc@jcc --scope user
+  # Skills read their references/templates from this repo; allow that without a prompt each time.
+  printf '  allow Read(/%s/plugins/**) in %s\n' "$HERE" "$CLAUDE_DIR/settings.json"
+  [ "$DRY_RUN" = 1 ] && return
+  python3 - "$CLAUDE_DIR/settings.json" "Read(/$HERE/plugins/**)" <<'PY' || FAILED+=("settings.json read permission")
+import json, os, sys
+path, rule = sys.argv[1], sys.argv[2]
+s = json.load(open(path)) if os.path.exists(path) else {}
+allow = s.setdefault("permissions", {}).setdefault("allow", [])
+if rule not in allow:
+    allow.append(rule)
+    json.dump(s, open(path, "w"), indent=2)
+PY
+}
+
+mcp() {
+  log "MCP servers (Context7 + Vercel come from plugins)"
+  claude mcp get shadcn >/dev/null 2>&1 ||
+    run claude mcp add --scope user shadcn -- npx -y shadcn@latest mcp
+}
+
+claude_md() {
+  log "global CLAUDE.md"
+  local target="$CLAUDE_DIR/CLAUDE.md" begin='<!-- JCC:BEGIN -->' end='<!-- JCC:END -->'
+  printf '  merge %s into %s (between JCC markers)\n' "$HERE/CLAUDE.md" "$target"
+  [ "$DRY_RUN" = 1 ] && return
+  mkdir -p "$CLAUDE_DIR"; touch "$target"
+  cp "$target" "$target.bak"
+  # Drop the old JCC block, keep everything else the user wrote, append the new block.
+  awk -v b="$begin" -v e="$end" '$0==b{skip=1} !skip{print} $0==e{skip=0}' "$target.bak" > "$target"
+  { printf '%s\n' "$begin"; cat "$HERE/CLAUDE.md"; printf '%s\n' "$end"; } >> "$target"
+}
+
+# ----------------------------------------------------------------- main ---
+
+SECTIONS=()
+for a in "$@"; do
+  case "$a" in
+    --dry-run) DRY_RUN=1 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) SECTIONS+=("$a") ;;
+  esac
+done
+[ ${#SECTIONS[@]} -eq 0 ] && SECTIONS=(prereqs plugins tools skills mcp jcc claude-md)
+
+for s in "${SECTIONS[@]}"; do
+  case "$s" in
+    prereqs|plugins|tools|skills|mcp|jcc) "$s" ;;
+    claude-md) claude_md ;;
+    *) warn "unknown section: $s"; exit 1 ;;
+  esac
+done
+
+if [ ${#FAILED[@]} -gt 0 ]; then
+  log "done with ${#FAILED[@]} failure(s):"; printf '  - %s\n' "${FAILED[@]}"; exit 1
+fi
+log "done. Restart Claude Code. Next: gh auth login, open Chrome for browser-harness."

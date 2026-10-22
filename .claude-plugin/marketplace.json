@@ -1,0 +1,8 @@
+{
+  "name": "jcc",
+  "owner": { "name": "koriebruh" },
+  "description": "JCC Claude Code setup",
+  "plugins": [
+    { "name": "jcc", "source": "./plugins/jcc", "description": "JCC delivery pipeline skills (/jcc:next, scan, kickoff, plan, build, fix, check, ship, standards)." }
+  ]
+}

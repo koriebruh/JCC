@@ -1,0 +1,5 @@
+{
+  "name": "jcc",
+  "description": "JCC delivery pipeline: scan, kickoff, plan, build, fix, check, ship — orchestrating installed skills and tools with shared engineering standards.",
+  "author": { "name": "koriebruh" }
+}

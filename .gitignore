@@ -1,0 +1,22 @@
+# Agent tool runtime state (ruflo / claude-flow, GitNexus)
+.claude-flow/
+.swarm/
+*.rvf
+*.rvf.*
+ruvector.db
+agentdb*.db
+.gitnexus/
+
+# Local Claude Code settings / tool output
+.claude/settings.local.json
+*.bak
+*.log
+
+# Secrets and OS/editor noise
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
+node_modules/
