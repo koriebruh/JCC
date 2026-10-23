@@ -142,5 +142,6 @@ claude plugin marketplace add koriebruh/JCC && claude plugin install jcc@jcc
 | Context7 minta login | jalanin `/mcp` di Claude Code, terus authenticate `context7` |
 | Atlassian timeout | konektor claude.ai; pipeline otomatis minta kamu paste isi ticket |
 | `/security-review` error `origin/HEAD` | repo belum punya remote; pipeline pakai `ecc:security-reviewer` sebagai gantinya |
-| Hook GateGuard (ECC) minta "facts" tiap tulis file atau jalanin command | itu hook ECC, bukan JCC. Kalau ganggu, set `GATEGUARD_EXEMPT_GLOBS` atau tambahin `pre:edit-write:gateguard-fact-force` ke `ECC_DISABLED_HOOKS` |
+| Hook GateGuard (ECC) minta "facts" tiap tulis file atau jalanin command | `./install.sh hooks` matiin pertanyaan rutin (Bash pertama, docs/Markdown/test). Gate buat command destruktif dan file kode tetap nyala, dan JCC jawab pakai data dari plan. |
+| Mau matiin telemetry Vercel atau hook ruflo | `./install.sh hooks` (`VERCEL_PLUGIN_TELEMETRY=off`, `RUFLO_HOOK_SKIP_NPX=1`; MCP ruflo tetap jalan) |
 | Muncul `.claude-flow/`, `.swarm/`, `*.rvf`, `node_modules/` di repo | state runtime ruflo; pipeline masukin ke `.gitignore` / `.git/info/exclude` |

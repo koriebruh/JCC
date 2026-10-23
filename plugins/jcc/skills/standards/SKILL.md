@@ -104,6 +104,9 @@ Do not use `agent_execute` (it calls the Anthropic API with a separate key and b
 - Reviewer/critic findings that contradict these standards or the project's STANDARDS.md: the standard wins unless the reviewer gives a project-specific reason; then record the exception as an ADR.
 - Before the first ruflo or GitNexus call in a repo, make sure their state files are ignored (Git safety below) — those calls write into the working directory.
 
+### Working with GateGuard (ECC)
+GateGuard may deny a first edit of a code file or a destructive command until facts are stated. Answer from the pipeline's own evidence instead of re-investigating: for an edit, the importers/callers and data shapes from the feature file's **Context** (GitNexus `impact`/`context` results) plus the task it belongs to; for a destructive command, the files/data affected and the rollback from the plan, plus the user's instruction. Then retry the same call once. JCC artifacts, Markdown and tests are exempt via `GATEGUARD_EXEMPT_GLOBS` (set by `install.sh hooks`).
+
 ### Interaction with output-style plugins
 Ponytail ("lazy", minimal tests) and Caveman (terse prose) shape style. When a /jcc:* step runs, its requirements — tests per mapped edge case, docs, standards, artifacts in normal prose — count as the user's explicit request and are not reduced by those styles. Their useful part still applies: no speculative code, shortest correct diff.
 

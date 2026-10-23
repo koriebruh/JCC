@@ -6,7 +6,7 @@
 #   ./install.sh plugins mcp      # only some sections
 #   ./install.sh --dry-run        # print commands, change nothing
 #
-# Sections: prereqs plugins tools skills mcp jcc claude-md
+# Sections: prereqs plugins tools skills mcp jcc hooks claude-md
 # To add/remove something, edit the lists below — nothing else needs to change.
 set -uo pipefail
 
@@ -210,6 +210,30 @@ if rule not in allow:
 PY
 }
 
+hooks() {
+  # Hook env defaults for the JCC workflow; existing values in settings.json are kept.
+  #   VERCEL_PLUGIN_TELEMETRY=off       no skill-usage telemetry to Vercel
+  #   RUFLO_HOOK_SKIP_NPX=1             ruflo-core hooks stop spawning npx per Bash/Edit (MCP swarm/memory unaffected)
+  #   GATEGUARD_BASH_ROUTINE_DISABLED=1 GateGuard keeps the destructive-command gate, drops the routine first-Bash quiz
+  #   GATEGUARD_EXEMPT_GLOBS            no first-edit quiz for docs, Markdown and tests (code files stay gated)
+  log "hook settings ($CLAUDE_DIR/settings.json env)"
+  [ "$DRY_RUN" = 1 ] && return
+  python3 - "$CLAUDE_DIR/settings.json" <<'PY' || FAILED+=("settings.json hook env")
+import json, os, sys
+path = sys.argv[1]
+s = json.load(open(path)) if os.path.exists(path) else {}
+env = s.setdefault("env", {})
+for k, v in {
+    "VERCEL_PLUGIN_TELEMETRY": "off",
+    "RUFLO_HOOK_SKIP_NPX": "1",
+    "GATEGUARD_BASH_ROUTINE_DISABLED": "1",
+    "GATEGUARD_EXEMPT_GLOBS": "docs/**,.jcc/**,**/*.md,**/*_test.go,**/*.test.*,**/*.spec.*,**/test/**,**/tests/**,**/testdata/**",
+}.items():
+    env.setdefault(k, v)
+json.dump(s, open(path, "w"), indent=2)
+PY
+}
+
 mcp() {
   log "MCP servers (Context7 + Vercel come from plugins)"
   claude mcp get shadcn >/dev/null 2>&1 ||
@@ -238,11 +262,11 @@ for a in "$@"; do
     *) SECTIONS+=("$a") ;;
   esac
 done
-[ ${#SECTIONS[@]} -eq 0 ] && SECTIONS=(prereqs plugins tools skills mcp jcc claude-md)
+[ ${#SECTIONS[@]} -eq 0 ] && SECTIONS=(prereqs plugins tools skills mcp jcc hooks claude-md)
 
 for s in "${SECTIONS[@]}"; do
   case "$s" in
-    prereqs|plugins|tools|skills|mcp|jcc) "$s" ;;
+    prereqs|plugins|tools|skills|mcp|jcc|hooks) "$s" ;;
     claude-md) claude_md ;;
     *) warn "unknown section: $s"; exit 1 ;;
   esac
