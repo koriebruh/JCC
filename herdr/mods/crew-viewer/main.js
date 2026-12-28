@@ -43,9 +43,9 @@ function repoRows(text) {
   const rows = [];
   let body = text;
   if (text[0] === "\x01") {
-    const [, hash, author, at, message, rest] = text.split("\x01");
+    const [, hash, author, at, message, ...rest] = text.split("\x01");
     rows.push({ kind: "m", text: `${hash.slice(0, 12)}  ${author}  ${day(+at)}` }, ...message.trim().split("\n").map((l) => ({ kind: "m", text: untab(l) || " " })));
-    body = rest.replace(/^\n+/, "");
+    body = rest.join("\x01").replace(/^\n+/, "");
   }
   for (const part of body.split(/^diff --git /m).slice(1)) {
     const lines = part.replace(/\n$/, "").split("\n").map((l) => l.length > 4000 ? l.slice(0, 4000) + " … (line cut here)" : l), first = lines.findIndex((l) => l.startsWith("@@"));
@@ -235,7 +235,7 @@ export default class Viewer extends View {
       if (!ok.includes(r.code)) throw new Error(r.stderr.trim());
       return r.stdout;
     };
-    const plain = ["--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
+    const plain = ["--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--ignore-submodules=none"];
     if (mode === "history") return git(["log", "--graph", "--all", "--date-order", "-n", "400", "--no-color", "--format=%x01%h%x01%s%x01%an%x01%ct%x01%D"]);
     if (mode === "commit") return git(["show", ...plain, "-m", "--first-parent", "--format=%x01%H%x01%an%x01%ct%x01%B%x01", rev]);
     if (mode === "branch") {
