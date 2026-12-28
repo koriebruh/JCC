@@ -1,0 +1,5 @@
+The crew mods, layout and theme are changed copies of parts of Herdr (https://herdr.dev) and of
+Herdr Glass, both under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Each file says at the top what it was copied from; the changes are by koriebruh.
+
+mods/crew-viewer/file-icons: Material Icon Theme, MIT, see the LICENSE file in that folder.

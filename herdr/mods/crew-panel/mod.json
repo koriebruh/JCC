@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Board",
+  "overlay": { "kind": "dialog", "width": 2, "height": 2 },
+  "palette": [{ "title": "Crew board", "command": "mod.open", "args": { "name": "crew-panel" }, "words": "kanban cards workers leader" }]
+}

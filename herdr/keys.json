@@ -1,0 +1,15 @@
+{
+  "layout:crew": {
+    "ctrl-shift-t": {
+      "command": "tab.new",
+      "args": {
+        "argv": [
+          "crew",
+          "leader"
+        ]
+      }
+    },
+    "ctrl-shift-s": "tab.new",
+    "ctrl-shift-g": "mod.open:crew-panel"
+  }
+}
