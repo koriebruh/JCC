@@ -115,7 +115,7 @@ docs/
 Pasang di komputer baru:
 1. Install Herdr dari https://herdr.dev, buka sekali, tutup.
 2. `cd ~/JCC && git pull && ./install.sh herdr`
-3. Buka Herdr → Settings → Look → pilih layout **Crew**.
+3. Buka Herdr. Layout **Crew** langsung kepake. Mau balik ke layout lain: Settings → Look.
 4. Login konektor (Slack, Atlassian, Gmail, …) lewat `/mcp` di Claude, dan `gh auth login`. ID Slack dan Jira dicari sendiri pas pertama kali dipakai.
 5. Opsional: isi `vault` di `~/.config/crew/config.json` pakai folder vault Obsidian, biar memori leader disimpan di situ.
 

@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, window, props } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, window, props } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -65,7 +65,6 @@ const viewing = () => hub()?.target(spaces().find(s => s.active)?.tabs.find(tab 
 // Reads write nothing under .git (no index refresh or lock, no fsmonitor cookie):
 // the folder watch would see it, and every refresh would start the next one.
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
-const countLines = (text) => text ? text.split("\n").length - Number(text.endsWith("\n")) : 0;
 export default class Changes extends View {
   init(_props, cx) {
     this.files = []; this.message = ""; this.handle = cx.focus_handle();

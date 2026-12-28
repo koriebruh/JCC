@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
+import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, shared, setShared } from "herdr";
 
 // crew: the same glass as the other crew popups (mods/crew-tabs/hub.js).
 const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);

@@ -121,7 +121,7 @@
       "max": 480,
       "background": {
         "gradient": [
-          "#6c6d715c",
+          "#54555a5c",
           "#15171d53"
         ],
         "angle": 165
@@ -174,7 +174,13 @@
                     "height": 40,
                     "position": "top"
                   },
-                  "background": "#21252bb6",
+                  "background": {
+                    "gradient": [
+                      "#54555a81",
+                      "#15171d78"
+                    ],
+                    "angle": 165
+                  },
                   "border": {
                     "width": 1,
                     "color": "#ffffff30"
@@ -243,7 +249,7 @@
               "hidden": true,
               "background": {
                 "gradient": [
-                  "#6c6d715c",
+                  "#54555a5c",
                   "#15171d53"
                 ],
                 "angle": 165
@@ -269,7 +275,7 @@
           },
           "background": {
             "gradient": [
-              "#6c6d715c",
+              "#54555a5c",
               "#15171d53"
             ],
             "angle": 165
@@ -294,12 +300,12 @@
     "border": "#ffffff40",
     "canvas": "#00000000",
     "chrome": "#00000000",
-    "dim": "#ffffff80",
+    "dim": "#ffffffa3",
     "done": "#8cc27d",
     "foreground": "#f2f4f8",
     "hover": "#ffffff1a",
-    "muted": "#ffffffcc",
-    "popover": "#31444def",
+    "muted": "#ffffffd9",
+    "popover": "#3b4350f4",
     "raised": "#ffffff26",
     "selected": "#ffffff33",
     "surface": "#24272e00"

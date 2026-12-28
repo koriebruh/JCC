@@ -283,15 +283,33 @@ herdr() {
   [ -f "$crew/config.json" ] || cp "$src/config.example.json" "$crew/config.json"
   python3 "$src/merge.py" "$app/keys.json" "$CLAUDE_DIR/settings.json" "$HOME/.codex" || FAILED+=("Herdr keys and hooks")
 
-  if have fc-list && ! fc-list | grep -i 'FantasqueSansM Nerd Font' >/dev/null; then
-    local fonts="$HOME/.local/share/fonts/FantasqueSansMNerd"
-    [ "$(uname -s)" = Darwin ] && fonts="$HOME/Library/Fonts"
-    run mkdir -p "$fonts" &&
-      run sh -c 'curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FantasqueSansMono.tar.xz | tar -xJ -C "$1"' sh "$fonts" &&
-      run fc-cache -f "$fonts"
+  # Herdr loads fonts from its own folder too, so this works the same on Linux and macOS, without a restart.
+  if [ ! -f "$app/fonts/FantasqueSansMNerdFontMono-Regular.ttf" ] && ! { have fc-list && fc-list | grep 'FantasqueSansM Nerd Font Mono' >/dev/null; }; then
+    mkdir -p "$app/fonts"
+    curl -fsSL -m 180 https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FantasqueSansMono.tar.xz |
+      tar -xJ -C "$app/fonts" FantasqueSansMNerdFontMono-{Regular,Bold,Italic,BoldItalic}.ttf || FAILED+=("font FantasqueSansM Nerd Font Mono")
   fi
+
+  local picked=1
+  # Pick the layout: ask the app when it is open, or write the choice where it reads it at the next start.
+  if have herdr-app && herdr-app status >/dev/null 2>&1; then
+    herdr-app do layout.switch '{"name":"crew"}' >/dev/null || picked=0
+  elif ! have herdr-app && pgrep -xi 'herdr(-app)?' >/dev/null; then
+    picked=0 # it is open but cannot be asked, and would overwrite the file when it closes
+  else
+    python3 - "$app/shared.json" <<'PY' || picked=0
+import json, os, sys
+path = sys.argv[1]
+data = json.load(open(path)) if os.path.exists(path) else {}
+data["layout"] = "crew"
+with open(path + ".new", "w") as f:
+    json.dump(data, f, ensure_ascii=False)
+os.replace(path + ".new", path)
+PY
+  fi
+  [ "$picked" = 1 ] || FAILED+=("choose the layout Crew yourself in Herdr: Settings > Look")
   have crew || warn "add $bin to your PATH"
-  log "Herdr: choose the layout Crew in Settings > Look. New leader: Ctrl+Shift+T."
+  if [ "$picked" = 1 ]; then log "Herdr now uses the layout Crew. New leader: Ctrl+Shift+T. Another layout: Settings > Look."; fi
 }
 
 # ----------------------------------------------------------------- main ---

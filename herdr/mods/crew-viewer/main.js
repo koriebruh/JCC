@@ -1,8 +1,8 @@
 // A file in the middle of the window, as a tab of its own: rendered Markdown and images, colored
 // source, or its uncommitted changes. The Files and Changes panels open it through the crew hub.
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, Input, InputState, Editor, EditorState, Scrollbar, TextView, v_virtual_list } from "gpui-base";
-import { spaces, panes, props, exec, appHome, readTextFile, theme, settings, window, checking, shared, setShared, notify, run, terminals } from "herdr";
+import { v_flex, h_flex, InputState, Editor, EditorState, Scrollbar, TextView, v_virtual_list } from "gpui-base";
+import { spaces, panes, props, exec, appHome, readTextFile, theme, settings, window, checking, shared, setShared, notify } from "herdr";
 import { pageView, bar } from "./page.js";
 import { typeOf, kindOf, tokens, insideComment } from "./highlight.js";
 
@@ -401,7 +401,7 @@ export default class Viewer extends View {
     if (key !== this.key) this.load(cx);
     const ready = key === this.key;
     const note = (text) => div().flex_1().flex().items_center().justify_center().text_size(13).text_color(t.dim).child(text);
-    const picker = h_flex().absolute().top(8).right(18).p(3).gap(2).rounded_full().bg("#2a2e36f2").border(1).border_color("#ffffff30").shadow_md()
+    const picker = h_flex().absolute().top(8).right(18).p(3).gap(2).rounded_full().bg(t.popover).border(1).border_color("#ffffff30").shadow_md()
       .children(this.modes(want).map(([m, name]) => div().id(`mode-${m}`).px(10).h(22).flex().items_center().rounded_full().cursor_pointer().text_size(11.5)
         .bg(m === mode ? "#ffffff2e" : "#ffffff00").text_color(m === mode ? t.foreground : t.muted).hover((s) => s.text_color(t.foreground))
         .on_click(() => hub()?.put(this.tab, { ...want, mode: m })).child(name)))

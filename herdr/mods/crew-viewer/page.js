@@ -1,7 +1,7 @@
 // The page of a pull request, an issue or a Slack message, and the bar with what can be done about it.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
-import { exec, shared, run, terminals } from "herdr";
+import { exec, shared, run } from "herdr";
 
 const icon = (name, size = 14) => svg(`mods/crew-panel/${name}.svg`).size(size).flex_none();
 const spin = () => svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().spin(900);

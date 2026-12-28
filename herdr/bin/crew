@@ -711,6 +711,12 @@ PR_FIELDS = """number headRefOid title url isDraft updatedAt reviewDecision merg
 ISSUE_FIELDS = "number title url updatedAt author{login} repository{nameWithOwner} labels(first:4){nodes{name color}} comments{totalCount}"
 
 
+def gh_failed(r):
+    if r.returncode == 4 or "gh auth login" in r.stderr:
+        sys.exit("GitHub is not logged in here. Run in a terminal: gh auth login")
+    sys.exit(f"gh: {(r.stderr or r.stdout).strip()[-300:]}")
+
+
 def graphql(query, cwd=None, **values):
     r = sh("gh", "api", "graphql", "-f", f"query={query}", *(x for k, v in values.items() for x in ("-f", f"{k}={v}")), cwd=cwd)
     try:
@@ -718,7 +724,7 @@ def graphql(query, cwd=None, **values):
     except (ValueError, KeyError, TypeError):
         data = None
     if not data:
-        sys.exit(f"gh: {(r.stderr or r.stdout).strip()[-300:]}")
+        gh_failed(r)
     return data
 
 
@@ -773,13 +779,13 @@ def cmd_show(a):
     if a.diff:
         r = sh("gh", "pr", "diff", a.url, "--color=never", timeout=90)
         if r.returncode:
-            sys.exit(f"gh: {r.stderr.strip()[-300:]}")
+            gh_failed(r)
         print(r.stdout, end="")
         return
     fields = "number,title,body,author,state,url,createdAt,comments,labels" + (",isDraft,headRefOid,baseRefName,headRefName,additions,deletions,changedFiles,mergeable,reviewDecision,statusCheckRollup,reviews" if kind == "pr" else ",assignees")
     r = sh("gh", kind, "view", a.url, "--json", fields)
     if r.returncode:
-        sys.exit(f"gh: {r.stderr.strip()[-300:]}")
+        gh_failed(r)
     x = json.loads(r.stdout)
     who = lambda n: (n.get("author") or {}).get("login") or "ghost"
     talk = [(c["createdAt"], who(c), "", c["body"]) for c in x["comments"]]

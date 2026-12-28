@@ -1,7 +1,7 @@
 // What the crew mods share. A mod cannot import from another mod's folder, so the header, which is
 // always on screen, puts this on globalThis: globalThis[Symbol.for("crew.hub")].
 import { Background, PathBuilder, div } from "gpui-kit";
-import { spaces, panes, run, shared, setShared, readTextFile, appHome, exec, home, layout, settings } from "herdr";
+import { spaces, panes, run, shared, setShared, readTextFile, writeTextFile, appHome, exec, home, layout, settings } from "herdr";
 
 const ICONS = "mods/crew-viewer/file-icons";
 let map = null;
@@ -48,13 +48,15 @@ function put(tab, value) {
   setShared("crew.view", { ...views, [tab]: value });
 }
 
-/** The surface of the crew popups and dialogs, opened with frame "none": darker than the cards, so text stays readable. */
+// The surface of the crew popups and dialogs, opened with frame "none".
 // Herdr cannot blur what is behind a popup inside its own window, so the glass is painted: the
-// wallpaper's own colours, as a strong blur would leave them, lit from the top left.
-let wall = [[104, 116, 138], [84, 94, 116]];
+// colours of the wallpaper's four corners run into each other, as a strong blur would leave them, under a thin dark tint.
+let wall = [[104, 116, 138], [96, 112, 132], [90, 100, 122], [84, 94, 116]];
 const hex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0");
 const mix = (a, b, k, alpha) => "#" + a.map((c, i) => hex(c + (b[i] - c) * k)).join("") + hex(alpha * 255);
 const DARK = [22, 25, 32];
+// White text must stay readable on a bright wallpaper: no corner gets lighter than a mid tone.
+const calm = (c) => { const light = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return light > 150 ? c.map((x) => x * 150 / light) : c; };
 
 const JOBS = [["reviewer", /review|audit|check|test|qa|\bpr\b|research|scan|inspect/], ["fixer", /fix|bug|debug|repair|hotfix|patch|incident/], ["builder", /build|feat|add|make|create|implement|refactor|migrat|infra|deploy/]];
 
@@ -85,16 +87,20 @@ function glass(el, view, tall) {
   const { w, h } = view.glassSize ?? {}, white = (n) => `#ffffff${hex(255 * n)}`;
   const layer = (path, angle, from, to, inset = 0) => globalThis.window.paint_path(path, Background.linear_gradient(angle, from, to)).absolute().top(inset).left(inset).right(inset).bottom(inset);
   const rim = (d) => box(w - d, h - d, r - d / 2, PathBuilder.stroke(1));
-  const top = mix(wall[0], DARK, 0.42 + 0.5 * tint, 0.95 + 0.04 * tint), low = mix(wall[1], DARK, 0.68 + 0.3 * tint, 0.96 + 0.03 * tint);
+  // Only the base is opaque enough to hide the text below; the other two corners fade into it.
+  const [topLeft, topRight, lowLeft, lowRight] = wall, shade = (c, a, more = 0) => mix(c, DARK, 0.26 + 0.62 * tint + more, a), solid = 0.95 + 0.04 * tint;
+  const fill = (angle, from, to) => layer(box(w, h, r, PathBuilder.fill()), angle, from, to);
   return div().relative().w_full().when(Boolean(tall), (x) => x.h_full()).min_h(0).flex().flex_col().rounded(r).shadow_lg()
     .on_size_change((size, cx) => {
       const zoom = settings().zoom || 1, now = { w: size.width / zoom, h: size.height / zoom };
       if (Math.abs(now.w - (w ?? 0)) > 0.5 || Math.abs(now.h - (h ?? 0)) > 0.5) { view.glassSize = now; cx.notify(); }
     })
-    .when(!w, (x) => x.bg(low))
+    .when(!w, (x) => x.bg(shade(lowRight, solid, 0.1)))
     .when(Boolean(w && h), (x) => x.children([
-      layer(box(w, h, r, PathBuilder.fill()), 165, top, low),
-      layer(box(w, h, r, PathBuilder.fill()), 180, white(0.05 + 0.1 * depth), white(0)),
+      fill(135, shade(topLeft, solid), shade(lowRight, solid, 0.1)),
+      fill(225, shade(topRight, 0.75), shade(topRight, 0)),
+      fill(45, shade(lowLeft, 0.75, 0.08), shade(lowLeft, 0)),
+      fill(180, white(0.05 + 0.1 * depth), white(0)),
       layer(rim(1), 180, white(0.25 + 0.55 * depth), white(0.1), 0.5),
       layer(rim(1), 180, white(0), white(0.4 * depth), 0.5),
       layer(rim(5), 180, white(0.16 * depth), white(0), 2.5),
@@ -107,11 +113,23 @@ async function sample() {
   const picture = layout()?.background?.image;
   const r = await exec("sh", ["-c", `f="$1"
 [ -n "$f" ] || f=$({ swww query || awww query; } 2>/dev/null | sed -n 's/.*image: //p' | head -1)
-[ -f "$f" ] && magick "$f[0]" -resize '1x2!' -depth 8 rgb:- | od -An -tu1`, "sample", picture ? `${appHome()}/${picture}` : ""]).catch(() => null);
+[ -f "$f" ] && magick "$f[0]" -resize '2x2!' -modulate 100,135 -depth 8 rgb:- | od -An -tu1`, "sample", picture ? `${appHome()}/${picture}` : ""]).catch(() => null);
   const n = (r?.stdout ?? "").trim().split(/\s+/).map(Number);
-  if (n.length === 6 && n.every((x) => x >= 0 && x <= 255)) wall = [n.slice(0, 3), n.slice(3)];
-  return wall;
+  if (n.length === 12 && n.every((x) => x >= 0 && x <= 255)) wall = [0, 3, 6, 9].map((i) => calm(n.slice(i, i + 3)));
 }
+
+/** Herdr's own dialogs and notifications take one flat colour: the middle of the glass. */
+const popover = (tint = 30) => mix(wall[0].map((_, i) => wall.reduce((sum, c) => sum + c[i], 0) / wall.length), DARK, 0.34 + 0.6 * tint / 100, 0.94 + 0.05 * tint / 100);
+
+// The layout file comes from another computer, with another wallpaper: give its dialogs this one's colour.
+async function tintDialogs() {
+  if (shared("layout") !== "crew") return;
+  const path = `${appHome()}/layouts/crew.json`, text = await readTextFile(path), color = popover(shared("crew.glass")?.tint);
+  const next = text?.replace(/("popover": ")#[0-9a-f]{8}(")/, `$1${color}$2`);
+  if (next && next !== text) await writeTextFile(path, next, text);
+}
+
+const retint = () => sample().then(tintDialogs).catch(() => {});
 
 /** Opens a file in the middle, as a tab. Like VS Code: a click reuses the space's preview tab, a double click keeps it. */
 function open(want, pin = false) {
@@ -145,7 +163,7 @@ const stuck = (p) => p.conflict ? "conflict" : p.checks === "failed" ? "checks f
 const page = (kind, x) => open(kind === "slack" ? { kind, url: x.url, path: x.url, name: `${x.channel === "DM" ? x.from : x.channel}`, sub: `Slack, ${x.from}`, slack: x } : { kind, url: x.url, path: x.url, name: `#${x.number} ${x.title.slice(0, 40)}`, sub: x.repo });
 
 export async function startHub() {
-  globalThis[Symbol.for("crew.hub")] = { file, folder, picture, repos, scans, open, target, tabOf, put, glass, who, crew, needs, prs, stuck, page, sample, wall: () => wall[0].map((c, i) => (c + wall[1][i]) / 2) };
-  sample();
+  globalThis[Symbol.for("crew.hub")] = { file, folder, picture, repos, open, target, tabOf, put, glass, who, crew, needs, prs, stuck, page, popover, retint };
+  retint();
   if (!map) map = JSON.parse((await readTextFile(`${appHome()}/${ICONS}/map.json`)) ?? "null");
 }

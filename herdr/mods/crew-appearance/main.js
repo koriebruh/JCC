@@ -1,4 +1,4 @@
-// Appearance dialog of the crew layout, from Herdr Glass's own (herdr-glass-bg).
+// Appearance dialog of the crew layout, from Herdr Glass's own.
 // - Glass: presets, and sliders for tint, thickness and roundness. The header reads them from
 //   shared("crew.glass"); the cards and terminal frames are nodes of the layout file.
 // - Background: Desktop (what is behind the window, blurred by the compositor), or a picture from
@@ -47,25 +47,25 @@ const REGULAR = PRESETS[1][1];
 const hex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0");
 // `rgb` moved toward white by `light` (0..1), at opacity `a`.
 const glassColor = (rgb, light, a) => "#" + rgb.map((c) => hex(c + (255 - c) * light)).join("") + hex(a * 255);
-const CARD = [21, 23, 29], PANE = [33, 37, 43];
+const CARD = [21, 23, 29];
 
 /** Writes the glass into a layout: lit from the top left, darker below. */
-export function paint(d, g, wall = [94, 105, 127]) {
-  const n = nodes(d), tint = g.tint / 100, depth = g.depth / 100, card = 0.1 + 0.75 * tint, pane = 0.6 + 0.38 * tint;
-  const border = { width: 1, color: glassColor([255, 255, 255], 0, 0.14 + 0.36 * depth) };
+export function paint(d, g, popover) {
+  const n = nodes(d), tint = g.tint / 100, depth = g.depth / 100, card = 0.1 + 0.75 * tint, pane = 0.26 + 0.7 * tint;
+  const surface = (a) => ({ gradient: [glassColor(CARD, (0.1 + 0.4 * depth) * (1 - 0.7 * tint), a + 0.06 * depth), glassColor(CARD, 0, a)], angle: 165 });
+  const border = { width: 1, color: glassColor([255, 255, 255], 0, 0.08 + 0.18 * depth) };
   const shadow = depth < 0.2 ? "sm" : depth < 0.5 ? "md" : "lg";
   for (const id of ["sidebar", "panel", "status"]) {
     if (!n[id]) continue;
-    n[id].background = { gradient: [glassColor(CARD, (0.1 + 0.4 * depth) * (1 - 0.7 * tint), card + 0.06 * depth), glassColor(CARD, 0, card)], angle: 165 };
+    n[id].background = surface(card);
     n[id].border = border;
     n[id].radius = id === "status" ? Math.min(g.radius, 15) : g.radius;
     if (id !== "status") n[id].shadow = shadow;
   }
-  // The surface of Herdr's own dialogs and notifications; the same as glass() in crew-tabs/hub.js.
-  // One colour is all Herdr takes for them: the middle of the gradient.
-  if (d.colors) d.colors.popover = glassColor(wall.map((c, i) => c + ([22, 25, 32][i] - c) * (0.55 + 0.4 * tint)), 0, 0.92 + 0.06 * tint);
+  if (d.colors && popover) d.colors.popover = popover;
+  // Terminals and pages are the same glass, a little darker, because they hold the most text.
   const frame = n.main?.content?.pane;
-  if (frame) Object.assign(frame, { background: glassColor(PANE, 0, pane), radius: g.radius, border, focus: { width: 1, color: glassColor([255, 255, 255], 0, 0.35 + 0.4 * depth) } });
+  if (frame) Object.assign(frame, { background: surface(pane), radius: g.radius, border, focus: { width: 1, color: glassColor([255, 255, 255], 0, 0.2 + 0.2 * depth) } });
 }
 
 function nodes(root) {
@@ -101,7 +101,7 @@ export default class Background extends View {
 
   load(cx) {
     cx.spawn(async (cx) => {
-      await exec("sh", ["-c", SEED, "seed", `${appHome()}/mods/herdr-glass-bg`, this.dir()]);
+      await exec("sh", ["-c", SEED, "seed", `${appHome()}/mods/crew-appearance`, this.dir()]);
       try {
         const d = JSON.parse((await readTextFile(this.file())) ?? "{}");
         this.read(d);
@@ -142,6 +142,8 @@ export default class Background extends View {
         const d = JSON.parse(text);
         change(d);
         await writeTextFile(this.file(), JSON.stringify(d, null, 2) + "\n", text);
+        // Another picture gives the popups and dialogs other colours, once the app shows it.
+        cx.timer.after(800, () => globalThis[Symbol.for("crew.hub")]?.retint());
         this.read(d);
         this.message = null;
       } catch (e) {
@@ -159,7 +161,7 @@ export default class Background extends View {
     this.glass = g;
     for (const [id] of SLIDERS) if (this.sliders[id].value() !== g[id]) this.sliders[id].set_value(g[id]);
     setShared("crew.glass", g);
-    this.edit(cx, (d) => paint(d, g, globalThis[Symbol.for("crew.hub")]?.wall()));
+    this.edit(cx, (d) => paint(d, g, globalThis[Symbol.for("crew.hub")]?.popover(g.tint)));
   }
 
   // Finder on macOS, the file manager elsewhere.

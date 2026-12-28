@@ -274,7 +274,7 @@ export default class Tabs extends View {
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(this.capsule("space").px(14).gap(8).max_w(280)
-        .child(svg("mods/herdr-glass-chrome/folder.svg").size(14).flex_none().text_color(t.muted))
+        .child(svg("mods/crew-chrome/folder.svg").size(14).flex_none().text_color(t.muted))
         .child(div().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground).child(space?.name ?? "Herdr"))
         .when(Boolean(lead), el => el.child(div().min_w(0).truncate().text_size(11.8).text_color(t.dim).child(lead?.branch ?? ""))))
       .child(this.capsule("tabs").flex_1().min_w(0)

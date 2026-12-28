@@ -1,13 +1,13 @@
 // glass: a clone of Herdr's `agents` mod 0.1.18 (Apache-2.0, see NOTICE), changed for Herdr Glass:
 // grouped by space by default, the fold chevron right after a group's name, and no » unfold
-// button on the rail (herdr-glass-chrome has it under the traffic lights).
+// button on the rail (crew-chrome has it, above the list).
 // crew: a leader's workers sit under it wherever they run. When one starts, a light travels down the
 // line from the leader to it; when it finishes, a green one travels back up.
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout } from "herdr";
 
 // The surface shared by the crew popups, from crew-tabs/hub.js; they open with frame "none".
 const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);
@@ -30,16 +30,6 @@ function find(node, id) {
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
-
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-// glass: the rail's unfold button lives in herdr-glass-chrome, under the traffic lights.
-function toggleSidebar() {
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
-}
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
 // after it ("✦  Working", "⠋ - Thinking"), and Codex's blinking "[ ! ] " / "[ . ] " mark.
