@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}" crew="${CREW_CONF:-$HOME/.config/crew}"
 mkdir -p "$here"/{mods,layouts,themes,bin,crew}
 # Herdr writes gpui-kit.d.ts and jsconfig.json into every mod again by itself.
-rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json \
+rsync -a --delete --delete-excluded --exclude gpui-kit.d.ts --exclude jsconfig.json --exclude .shown \
   "$app"/mods/crew-* "$app"/mods/herdr-glass-bg "$app"/mods/herdr-glass-toast "$here/mods/"
 cp "$app/layouts/crew.json" "$app/layouts/herdr-glass.svg" "$here/layouts/"
 cp "$app/themes/herdr-glass.json" "$here/themes/"

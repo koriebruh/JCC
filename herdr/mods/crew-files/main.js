@@ -273,7 +273,7 @@ export default class Files extends View {
       .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
       .child(h_flex().h(bare ? 32 : 39).flex_none().px(14).gap(8).items_center()
         .when(bare, el => el.text_size(12.5))
-        .when(!bare, el => el.border_b(2).border_color("#ffffff52"))
+        .when(!bare, el => el.border_b(1).border_color("#ffffff1a"))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(bare ? 12.5 : 12).text_color(t.dim).child(this.root?.split(/[\\/]/).pop() ?? "")))
       .child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))

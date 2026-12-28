@@ -281,9 +281,9 @@ export default class Changes extends View {
       })
       .child(h_flex().h(bare ? 32 : 39).flex_none().px(14).gap(8).items_center()
         .when(bare, el => el.text_size(12.5))
-        .when(!bare, el => el.border_b(2).border_color("#ffffff52"))
+        .when(!bare, el => el.border_b(1).border_color("#ffffff1a"))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Changes"))
-        .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(many ? `${changed} files in ${many.filter((r) => r.count).length} repos` : `${changed} files`))
+        .child(div().px(7).py(1).rounded_full().bg("#ffffff1a").text_size(10.5).text_color(t.muted).child(`${changed} ${changed === 1 ? "file" : "files"}` + (many ? ` in ${many.filter((r) => r.count).length} repos` : "")))
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`))
         .when(!many && Boolean(this.root), (e) => e.child(this.about(t, this.root, this.on, "diff")).child(this.about(t, this.root, this.on, "history"))))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
@@ -293,7 +293,7 @@ export default class Changes extends View {
       .when(this.limited, el => el.child(div().px(12).py(4).text_size(11).text_color(t.dim).child("Showing the first 1,000 changed files")))
       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(8).text_size(11).text_color(t.ansi1).child(this.note)))
       .when(Boolean(target?.count), (e) => e.child(div().px(14).pt(8).text_size(11.5).text_color(t.dim).truncate().child(`Commit everything in ${target?.name} (${target?.branch})`)))
-      .when(!many || Boolean(target?.count), (e) => e.child(h_flex().flex_none().p(10).gap(8).border_t(1).border_color(t.border)
+      .when(!many || Boolean(target?.count), (e) => e.child(h_flex().flex_none().p(10).gap(8).border_t(1).border_color("#ffffff1a")
         .child(div().id("commit-message").flex_1().min_w(0).h(32).px(10).flex().items_center().rounded(8).border_1().border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().text_size(12).text_color(t.foreground)))
         .child(div().id("commit").h(32).px(14).flex().items_center().rounded(8).bg(enabled ? t.solid : t.raised).text_color(enabled ? t.solid_foreground : t.dim).text_size(12).when(enabled, (e) => e.cursor_pointer()).on_click((_e, cx) => this.commit(cx)).child(this.busy ? "Committing…" : "Commit"))));
   }

@@ -498,8 +498,8 @@ export default class Agents extends View {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .border_t(2)
-      .border_color("#ffffff52")
+      .border_t(1)
+      .border_color("#ffffff1a")
       .text_size(13)
       .when(!collapsed, (el) =>
         el.child(

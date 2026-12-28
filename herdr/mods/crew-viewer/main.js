@@ -1,8 +1,9 @@
 // A file in the middle of the window, as a tab of its own: rendered Markdown and images, colored
 // source, or its uncommitted changes. The Files and Changes panels open it through the crew hub.
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, Editor, EditorState, Scrollbar, TextView, v_virtual_list } from "gpui-base";
-import { spaces, panes, props, exec, appHome, readTextFile, theme, settings, window, checking, shared, setShared } from "herdr";
+import { v_flex, h_flex, Input, InputState, Editor, EditorState, Scrollbar, TextView, v_virtual_list } from "gpui-base";
+import { spaces, panes, props, exec, appHome, readTextFile, theme, settings, window, checking, shared, setShared, notify, run, terminals } from "herdr";
+import { pageView, bar } from "./page.js";
 import { typeOf, kindOf, tokens, insideComment } from "./highlight.js";
 
 const hub = () => globalThis[Symbol.for("crew.hub")];
@@ -33,7 +34,7 @@ function diffRows(lines) {
   });
 }
 
-const keyOf = (want, mode) => JSON.stringify([want.path, want.on ?? null, mode, mode === "commit" ? want.rev : null]);
+const keyOf = (want, mode) => JSON.stringify([want.path, want.on ?? null, mode, mode === "commit" ? want.rev : null, want.branch ?? null]);
 
 const day = (at) => new Date(at * 1000).toISOString().slice(0, 10);
 
@@ -118,10 +119,14 @@ function markdownParts(source) {
 
 export default class Viewer extends View {
   init(_props, cx) {
+    this.words = InputState.new({ placeholder: "Write a comment…" });
+    this.words.on("submit", (_e, cx) => this.enter?.(cx));
+    this.seen = {};
     if (checking()) return;
     // An agent may be editing this file: follow it while the tab is on screen.
     cx.timer.every(2500, (cx) => {
       // A whole repository is more work, and history changes rarely.
+      if (this.target()?.url) return; // GitHub and Slack are asked once, and again after an action
       if (this.target()?.repo && (this.mode(this.target()) === "commit" || Date.now() - (this.read ?? 0) < 10000)) return;
       const shown = spaces().some((s) => s.active && s.tabs.some((t) => t.active && t.id === this.tab));
       if (shown && window()?.visible && !this.target()?.on) this.load(cx);
@@ -131,19 +136,21 @@ export default class Viewer extends View {
   // A mod is not told which tab it is in. Its `id` prop finds the entry it wrote before; the first time,
   // it is the shown tab, once the app says that tab holds a viewer.
   findTab(cx) {
-    const { id, path, on, mode, pin, repo, rev } = props() ?? {}, h = hub();
+    const { id, path, on, mode, pin, repo, rev, branch, card, url, kind, name, sub, slack } = props() ?? {}, h = hub();
     if (this.tab || !h || !path) return;
     this.tab = h.tabOf(id);
     if (this.tab) return;
     const tab = spaces().find((s) => s.active)?.tabs.find((t) => t.active)?.id;
     if (!panes().some((p) => p.tab === tab && p.mod === "crew-viewer") || h.target(tab)) return;
     this.tab = tab;
-    cx.spawn(async () => h.put(tab, { id, path, on, mode, pin, repo, rev }));
+    cx.spawn(async () => h.put(tab, { id, path, on, mode, pin, repo, rev, branch, card, url, kind, name, sub, slack }));
   }
 
   target() { return (this.tab && hub()?.target(this.tab)) ?? (props()?.path ? props() : null); }
 
   modes(want) {
+    if (want.url) return want.kind === "pr" ? [["view", "Overview"], ["diff", "Changes"]] : [["view", "Overview"]];
+    if (want.repo && want.branch) return [["branch", want.branch], ["diff", "Uncommitted"], ["history", "History"]];
     if (want.repo) return [["diff", "Changes"], ["history", "History"], ...(want.rev ? [["commit", want.rev]] : [])];
     return [...(isMarkdown(want.path) || isPicture(want.path) ? [["view", "Preview"]] : []), ...(isPicture(want.path) && !/\.svg$/i.test(want.path) ? [] : [["source", "Source"]]), ["diff", "Changes"]];
   }
@@ -159,7 +166,8 @@ export default class Viewer extends View {
     cx.spawn(async (cx) => {
       let text = null, error = null;
       try {
-        if (want.repo) text = await this.repository(want, this.mode(want));
+        if (want.url) text = await this.remote(want, this.mode(want));
+        else if (want.repo) text = await this.repository(want, this.mode(want));
         else if (this.mode(want) === "diff") text = await this.diff(want);
         else if (isPicture(want.path) && this.mode(want) === "view") text = await this.picture(want);
         else {
@@ -167,7 +175,7 @@ export default class Viewer extends View {
           if (text === null) error = "This file no longer exists.";
           else if (text.includes("\0")) { text = null; error = "Binary file, nothing to show."; }
         }
-      } catch (e) { error = want.repo ? String(e.message ?? e) : "This file cannot be shown (binary, too large, or unreadable)."; }
+      } catch (e) { error = want.repo || want.url ? String(e.message ?? e) : "This file cannot be shown (binary, too large, or unreadable)."; }
       this.loading = false;
       if (!fresh && text === this.text && error === this.error) return;
       this.key = key; this.text = text; this.error = error;
@@ -186,16 +194,51 @@ export default class Viewer extends View {
     return `mods/crew-viewer/.shown/${r.stdout}`;
   }
 
+  // A pull request, issue or Slack message. The commit the user looked at is kept: approving and merging name it.
+  async remote(want, mode) {
+    if (want.kind === "slack") return JSON.stringify({ messages: [want.slack] });
+    const about = await hub().crew(["show", want.url], 60000);
+    this.about = JSON.parse(about);
+    if (mode !== "diff") return about;
+    const text = await hub().crew(["show", want.url, "--diff"], 90000);
+    this.seen[want.url] = this.about.sha;
+    return text;
+  }
+
+  // A button of the page: runs, says what happened, reads the page again.
+  act(cx, id, args, then) {
+    if (this.doing) return;
+    this.doing = id;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try { const said = await hub().crew(args, 180000); notify({ title: this.target()?.name ?? "Crew", body: said.slice(0, 200), level: "success" }); then?.(cx, said); if (this.target()?.url) hub().prs(); }
+      catch (e) { notify({ title: "It did not work", body: String(e.message ?? e), level: "warning" }); }
+      this.doing = null;
+      cx.notify();
+    });
+  }
+
+  again() { this.key = null; }
+
   // Every change of a repository, its history, or one commit, as git prints it.
-  async repository({ path, on, rev }, mode) {
+  async repository({ path, on, rev, branch, card }, mode) {
+    if (branch && mode === "diff" && card?.worktree) path = card.worktree;
     const git = async (args, ok = [0]) => {
-      const r = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", ...args], { cwd: path, on });
+      const r = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "core.quotePath=false", ...args], { cwd: path, on });
       if (!ok.includes(r.code)) throw new Error(r.stderr.trim());
       return r.stdout;
     };
     const plain = ["--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
     if (mode === "history") return git(["log", "--graph", "--all", "--date-order", "-n", "400", "--no-color", "--format=%x01%h%x01%s%x01%an%x01%ct%x01%D"]);
     if (mode === "commit") return git(["show", ...plain, "-m", "--first-parent", "--format=%x01%H%x01%an%x01%ct%x01%B%x01", rev]);
+    if (mode === "branch") {
+      // Against the default branch, from where the two parted: what a pull request would show.
+      const refs = (await git(["for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/HEAD", "refs/heads/main", "refs/heads/master"])).split("\n").filter(Boolean);
+      const head = refs.some((r) => r.startsWith("origin")) ? (await git(["rev-parse", "--abbrev-ref", "origin/HEAD"])).trim() : null;
+      const from = (head && head !== `origin/${branch}` ? head : null) ?? refs.find((r) => !r.startsWith("origin") && r !== branch);
+      if (!from) throw new Error("There is no main branch to compare with.");
+      return git(["diff", ...plain, `${from}...refs/heads/${branch}`]);
+    }
     const hasHead = (await exec("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: path, on })).code === 0;
     const parts = [await git(["diff", ...(hasHead ? ["HEAD"] : ["--cached"]), ...plain])];
     const fresh = (await git(["ls-files", "--others", "--exclude-standard", "-z"])).split("\0").filter(Boolean);
@@ -232,9 +275,10 @@ export default class Viewer extends View {
     const mode = this.mode(want), t = theme();
     this.rows = null;
     if (fresh || mode === "view") { this.code?.release(); this.code = null; }
+    if (want.url && mode === "view") { this.parts = []; this.page = this.text === null ? null : this.pageOf(JSON.parse(this.text)); return; }
     this.parts = mode === "view" && this.text !== null && !isPicture(want.path) ? markdownParts(this.text) : [];
     if (this.text === null || mode === "view") return;
-    if (want.repo) {
+    if (want.repo || want.url) {
       this.rows = mode === "history" ? historyRows(this.text) : repoRows(this.text.length > 4 * LIMIT ? this.text.slice(0, 4 * LIMIT) + "\n… (cut here: too many changes to show)" : this.text);
       this.longest = this.rows.reduce((n, r) => Math.max(n, r.text?.length ?? 0), 0);
       return;
@@ -251,6 +295,17 @@ export default class Viewer extends View {
     if (this.rows) this.longest = this.rows.reduce((n, r) => Math.max(n, r.text.length), 0);
   }
 
+  pageOf(p) {
+    const md = (text) => markdownParts((text ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/<\/?(details|summary|br|p|div|sub|sup|b|i)\b[^>]*>/g, "\n"));
+    return { ...p, parts: md(p.body), talk: (p.talk ?? []).map((c) => ({ ...c, parts: md(c.text) })) };
+  }
+
+  // Markdown drawn as elements: code blocks here, the rest by the app.
+  markdown(t, parts, id, want, cx) {
+    return parts.map((part, i) => part.code !== undefined ? this.block(t, part, `${id}-${i}`)
+      : part.marks.reduce((el, [from, to]) => el.highlight_range(from, to, "#ffffff1c"), TextView.markdown(`${id}-${i}`, part.text).selectable(true).on_link_click((url, cx) => want.url ? (/^https?:/i.test(url) && cx.open_url(url)) : this.follow(url, want, cx))));
+  }
+
   // A fenced block of a Markdown file.
   block(t, { code, lang }, id) {
     const colors = colorsOf(t), kind = lang ? kindOf(`x.${NAMES[lang] ?? lang}`) : null, inside = insideComment(code, kind);
@@ -260,7 +315,7 @@ export default class Viewer extends View {
   }
 
   // Before and after side by side, for every kind of diff.
-  splits(want) { return ["diff", "commit"].includes(this.mode(want)) && shared("crew.unified") !== true; }
+  splits(want) { return ["diff", "commit", "branch"].includes(this.mode(want)) && shared("crew.unified") !== true; }
 
   // The line of a history: the graph, then the commit. A click opens the commit's changes.
   commit(t, want, height, row) {
@@ -303,7 +358,7 @@ export default class Viewer extends View {
             .on_item_click((i) => {
               const r = rows[+i];
               if (r?.hash) hub()?.put(this.tab, { ...want, mode: "commit", rev: r.hash });
-              else if (r?.kind === "f") hub()?.open({ path: `${want.path}/${r.name}`, on: want.on ?? null, mode: "diff" });
+              else if (r?.kind === "f" && !want.url && !want.branch) hub()?.open({ path: `${want.path}/${r.name}`, on: want.on ?? null, mode: "diff" });
             }).size_full())))
       .child(Scrollbar.vertical(list).viewport_from_layout().absolute().inset_0());
   }
@@ -330,7 +385,7 @@ export default class Viewer extends View {
       .children(this.modes(want).map(([m, name]) => div().id(`mode-${m}`).px(10).h(22).flex().items_center().rounded_full().cursor_pointer().text_size(11.5)
         .bg(m === mode ? "#ffffff2e" : "#ffffff00").text_color(m === mode ? t.foreground : t.muted).hover((s) => s.text_color(t.foreground))
         .on_click(() => hub()?.put(this.tab, { ...want, mode: m })).child(name)))
-      .when(["diff", "commit"].includes(mode), (el) => el.child(div().id("split").size(22).flex().items_center().justify_center().rounded_full().cursor_pointer().text_color(t.muted)
+      .when(["diff", "commit", "branch"].includes(mode), (el) => el.child(div().id("split").size(22).flex().items_center().justify_center().rounded_full().cursor_pointer().text_color(t.muted)
         .hover((s) => s.bg("#ffffff24").text_color(t.foreground)).tooltip(this.splits(want) ? "One column" : "Before and after side by side").on_click((_e, cx) => { setShared("crew.unified", this.splits(want)); cx.notify(); })
         .child(svg(`mods/crew-viewer/${this.splits(want) ? "unified" : "split"}.svg`).size(13))))
       .when(typeof this.text === "string" && !(mode === "view" && isPicture(want.path)), (el) => el.child(div().id("copy").size(22).flex().items_center().justify_center().rounded_full().cursor_pointer().text_color(this.copied === key ? t.ansi2 : t.muted)
@@ -339,15 +394,16 @@ export default class Viewer extends View {
     const body = () => {
       if (!ready) return note("Loading…");
       if (this.error) return note(this.error);
+      if (mode === "branch" && !this.rows?.length) return note("This branch has no commits of its own yet. See Uncommitted.");
+      if (want.url && mode === "view") return this.page ? pageView(this, t, want, cx) : note("Nothing to show.");
       if (mode === "diff" && !this.rows?.length) return note(want.repo ? "No uncommitted changes in this repository." : "No uncommitted changes in this file.");
       if (mode === "view" && isPicture(want.path)) return div().flex_1().min_h(0).p(24).flex().items_center().justify_center().child(image(this.text).max_w_full().max_h_full());
       if (mode === "view") return v_flex().id(id).flex_1().min_h(0).overflow_y_scrollbar()
         .child(div().w_full().max_w(860).mx_auto().px(32).pt(20).pb(40).text_size(14.5).line_height(1.6).text_color(t.foreground)
-          .children(this.parts.map((part, i) => part.code !== undefined ? this.block(t, part, `${id}-${i}`)
-            : part.marks.reduce((el, [from, to]) => el.highlight_range(from, to, "#ffffff1c"), TextView.markdown(`${id}-${i}`, part.text).selectable(true).on_link_click((url, cx) => this.follow(url, want, cx))))));
+          .children(this.markdown(t, this.parts, id, want, cx)));
       if (this.rows) return this.source(t, id, want);
       return this.code ? Editor.new(this.code).font_family(settings().font_family).text_size(settings().font_size).flex_1().min_h(0) : note("");
     };
-    return v_flex().id("viewer").relative().size_full().min_h(0).overflow_hidden().text_color(t.foreground).child(body()).child(picker);
+    return v_flex().id("viewer").relative().size_full().min_h(0).overflow_hidden().text_color(t.foreground).child(body()).children(ready ? bar(this, t, want, mode) : []).when(this.modes(want).length > 1 || !want.url, (el) => el.child(picker));
   }
 }

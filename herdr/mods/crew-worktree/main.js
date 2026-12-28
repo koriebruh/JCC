@@ -91,6 +91,7 @@ async function modules(gitDir, config, on, out = [], parent = "") {
   for (const record of keys.out.split("\0").filter(Boolean)) {
     const at = record.indexOf("\n");
     const name = record.slice("submodule.".length, at - ".path".length);
+    if (!name || /^[\\/]|(^|[\\/])\.\.([\\/]|$)/.test(name)) continue; // a name that would leave the modules folder
     const dir = `${gitDir}/modules/${name}`;
     if (!(await git(gitDir, ["--git-dir", dir, "rev-parse", "--git-dir"], on)).ok) continue; // never checked out
     const pinned = await git(gitDir, ["--git-dir", gitDir, "rev-parse", `HEAD:${record.slice(at + 1)}`], on);

@@ -53,7 +53,7 @@ export default class WorkspaceChrome extends View {
         .on_click(action).child(svg(`mods/crew-chrome/${icon}.svg`).size(14))
         .when(!collapsed, el => el.child(label));
       const ready = div().size(6).rounded_full().bg(t.accent);
-      return v_flex().size_full().bg(t.chrome).border_t(2).border_color("#ffffff52").px(8).pt(4).pb(8).text_size(13)
+      return v_flex().size_full().bg(t.chrome).border_t(1).border_color("#ffffff1a").px(8).pt(4).pb(8).text_size(13)
         .when(collapsed, el => el.px(0).items_center())
         .child(row("settings", "settings", "Settings", false, () => run("app.settings"))
           .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))

@@ -20,3 +20,6 @@ agentdb*.db
 .idea/
 .vscode/
 node_modules/
+
+# Copies of pictures the Herdr viewer showed
+.shown/

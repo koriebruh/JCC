@@ -16,8 +16,10 @@ def edit(path, change):
     if os.path.exists(path):
         shutil.copy(path, path + ".bak")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".new", "w") as f:
+    with open(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    if os.path.exists(path):
+        shutil.copymode(path, path + ".new")
     os.replace(path + ".new", path)
     print("  updated", path)
 

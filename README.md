@@ -121,11 +121,19 @@ Pasang di komputer baru:
 
 Cara pakai: `Ctrl+Shift+T` buka leader baru. Ngomong aja ke leader ("review PR 12", "cek pesan si A di Slack", "kerjain ini pakai Codex"), dia yang bikin worker, worktree, dan kartu di Board. `Ctrl+Shift+P` cari perintah, `Ctrl+Shift+G` buka Board.
 
+Yang bisa dikontrol dari header, tanpa buka browser:
+- **Board**: pertanyaan dari agent semua proyek muncul paling atas ("Needs your decision"), jawab lewat tombol atau ketik. Ikon mata di kartu buka hasil kerja worker buat direview: kirim balik, buka PR, atau terima. Kotak paling bawah buat nyuruh leader.
+- **Inbox → For you**: keputusan, PR yang nunggu review, PR sendiri yang gagal CI atau siap merge, dan pesan Slack baru. Klik PR, issue, atau pesan buat baca dan nindak di dalam aplikasi (komentar, approve, minta perubahan, merge, balas Slack).
+- **Git**: branch sekarang (pull, push, buka PR), PR dan issue repo, worktree kalau memang ada. Ikon slider di atas buat sembunyiin bagian yang gak perlu.
+
+Mode izin: `permission_mode` di `~/.config/crew/config.json`. Isi `"bypassPermissions"` kalau gak mau ditanya-tanya. Artinya agent jalan tanpa penjaga (Codex juga tanpa sandbox), jadi cuma buat komputer dan repo yang kamu percaya. Di Claude, perintah yang gak bisa dibatalin (force push, merge PR, `terraform destroy`, hapus repo, dan sejenisnya) tetap nanya dulu.
+
 | Isi | Buat apa |
 |---|---|
 | `herdr/mods`, `layouts`, `themes`, `keys.json` | Tampilan: header kaca, sidebar, panel, karakter agent |
 | `herdr/bin/crew` | Command `crew` (leader, spawn, board, ask, …) |
 | `herdr/crew/*.md` | Peran leader dan worker |
+| `herdr/test_crew.py` | Tes command `crew`: `python3 herdr/test_crew.py` |
 | `herdr/sync.sh` | Habis ngubah tampilan di aplikasi, jalanin ini buat nyalin balik ke repo. Berhenti sendiri kalau ada data pribadi |
 
 File lama yang ketimpa disimpan di `~/.config/herdr-app/crew-backup/`. `config.json` punya kamu gak pernah ditimpa dan gak pernah masuk repo.

@@ -78,6 +78,7 @@ export default class Tabs extends View {
       cx.spawn(async (cx) => { await startHub(); cx.notify(); });
       cx.timer.every(20000, (cx) => this.checkSlack(cx));
       cx.timer.every(4000, (cx) => this.checkBoard(cx));
+      cx.timer.every(5000, (cx) => this.checkNeeds(cx));
     }
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
   }
@@ -89,9 +90,26 @@ export default class Tabs extends View {
       let waiting = 0;
       try {
         const text = this.crewKey && await readTextFile(`${home()}/.local/share/crew/${this.crewKey}/board.json`);
-        waiting = text ? JSON.parse(text).cards.filter((c) => c.status === "review" || c.status === "blocked").length : 0;
+        waiting = text ? JSON.parse(text).cards.filter((c) => c.status === "review").length : 0;
       } catch { /* the CLI is writing it; the next look reads it */ return; }
       if (waiting !== this.waiting) { this.waiting = waiting; cx.notify(); }
+    });
+  }
+
+  // Questions from every project, and GitHub every five minutes. A new question also shows as a notification.
+  checkNeeds(cx) {
+    const hub = globalThis[Symbol.for("crew.hub")];
+    if (!hub || !window()?.visible || this.asking) return;
+    this.asking = true;
+    cx.spawn(async (cx) => {
+      try {
+        const list = await hub.needs(), ids = list.map((n) => `${n.key}${n.id}${n.at}`);
+        if (this.knownNeeds) for (const n of list.filter((_n, i) => !this.knownNeeds.has(ids[i])).slice(0, 3)) notify({ title: `${n.project}: your decision`, body: n.text.slice(0, 140), level: "warning" });
+        this.knownNeeds = new Set(ids);
+        if (Date.now() - (shared("crew.github")?.at ?? 0) > 300000) await hub.prs();
+      } catch { /* the next look tries again */ }
+      this.asking = false;
+      cx.notify();
     });
   }
 
@@ -189,6 +207,8 @@ export default class Tabs extends View {
     const labels = Object.fromEntries(terminals().map(x => [x.address, x.labels ?? {}]));
     const roleOf = (id) => panes().filter(p => p.tab === id && p.terminal).map(p => labels[p.terminal]?.["crew.role"]).find(Boolean);
     this.crewKey = panes().filter(p => p.terminal && shown.some(c => c.id === p.tab)).map(p => labels[p.terminal]).find(l => l?.["crew.role"] === "leader")?.["crew.key"] ?? null;
+    const boss = panes().find(p => p.terminal && shown.some(c => c.id === p.tab) && labels[p.terminal]?.["crew.role"] === "leader")?.cwd ?? null;
+    if (boss !== (shared("crew.here") ?? null)) setShared("crew.here", boss);
     const hub = globalThis[Symbol.for("crew.hub")];
     const leaders = shown.filter(c => roleOf(c.id) === "leader").length;
     const item = (c, i) => {
@@ -239,16 +259,18 @@ export default class Tabs extends View {
     };
     const unread = (shared("crew.slack")?.last ?? 0) > (shared("crew.slack.seen") ?? 0);
     const panelButton = (id, label, icon, action, lit) => {
+      const gh = shared("crew.github")?.data, asks = id === "board" ? (shared("crew.needs") ?? []).length : id === "inbox" && gh ? gh.review.length + gh.mine.filter(hub?.stuck ?? (() => false)).length : 0;
       const on = lit ?? Boolean(!action && panel && !panel.hidden && body?.active === id);
       return h_flex().id(`panel-${id}`).h(28).px(10).gap(6).flex_none().items_center().rounded_full()
         .text_size(12.3).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
         .on_click(action ?? (() => go(id))).child(svg(icon).size(14)).child(label)
+        .when(asks > 0, el => el.child(div().min_w(16).h(16).px(4).flex().items_center().justify_center().rounded_full().bg(id === "board" ? t.ansi1 : t.accent).text_size(10.5).font_bold().text_color("#1b1d23").child(String(asks))))
         .when(id === "board" && this.waiting > 0, el => el.child(div().min_w(16).h(16).px(4).flex().items_center().justify_center().rounded_full().bg(t.ansi3.slice(0, 7) + "33").text_size(10.5).font_semibold().text_color(t.ansi3).child(String(this.waiting))))
         .when(id === "inbox" && unread, el => el.child(div().size(6).flex_none().rounded_full().bg(t.ansi3)));
     };
     const lead = panes().find(p => p.tab === selected && p.branch) ?? (panes().some(p => p.tab === selected && p.terminal) ? null : panes().find(p => p.branch && shown.some(c => c.id === p.tab)));
-    return h_flex().size_full().min_w(0).pl(lightsPadding > 8 ? lightsPadding : 0).gap(8).items_center()
+    return h_flex().size_full().min_w(0).pl(lightsPadding > 8 ? lightsPadding : 0).gap(6).items_center()
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(this.capsule("space").px(14).gap(8).max_w(280)

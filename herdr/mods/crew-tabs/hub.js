@@ -23,7 +23,7 @@ function folder(name, open) {
 const target = (tab) => (shared("crew.view") ?? {})[tab] ?? null;
 
 /** The icon of a viewer tab: a file's, or git's for a whole repository. */
-const picture = (want) => want?.repo ? `${ICONS}/git.svg` : file((want?.path ?? "").split(/[\\/]/).pop());
+const picture = (want) => want?.url ? `mods/crew-panel/${{ pr: "tab-pr", issue: "tab-issue", slack: "slack" }[want.kind]}.svg` : want?.repo ? `${ICONS}/git.svg` : file((want?.path ?? "").split(/[\\/]/).pop());
 
 // The repositories below a folder that is not one itself, and what changed in each: one scan for every panel.
 const scans = { cwd: null, at: 0, busy: 0, repos: [] };
@@ -117,18 +117,35 @@ async function sample() {
 function open(want, pin = false) {
   const space = spaces().find((s) => s.active);
   if (!space) return;
-  const tabs = new Set(space.tabs.map((t) => t.id)), name = want.path.split(/[\\/]/).pop();
+  const tabs = new Set(space.tabs.map((t) => t.id)), name = want.name ?? want.path.split(/[\\/]/).pop();
   const viewers = panes().filter((p) => p.mod === "crew-viewer" && tabs.has(p.tab));
   const same = viewers.find((p) => target(p.tab)?.path === want.path && (target(p.tab).on ?? null) === (want.on ?? null));
   const tab = (same ?? viewers.find((p) => !target(p.tab)?.pin))?.tab;
   if (!tab) { run("tab.new", { name, mod: "crew-viewer", props: { ...want, pin, id: `${Date.now()}` } }); return; }
   put(tab, { ...want, id: target(tab)?.id, pin: pin || Boolean(same && target(tab).pin) });
-  if (!same) run("tab.rename", { id: tab, name });
+  if (!same || want.name) run("tab.rename", { id: tab, name });
   run("tab.select", { id: tab });
 }
 
+/** The crew command, in the user's name: never with the role of an agent. */
+async function crew(args, timeout = 30000) {
+  const r = await exec("env", ["-u", "CREW_ROLE", `${home()}/.local/bin/crew`, ...args], { cwd: home(), timeout });
+  if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim().split("\n").pop() || "crew failed");
+  return r.stdout.trim();
+}
+// What the header shows as numbers and the panels as lists, read once for all of them.
+async function needs() { const list = JSON.parse(await crew(["needs"])); setShared("crew.needs", list); return list; }
+async function prs() {
+  try { setShared("crew.github", { at: Date.now(), data: JSON.parse(await crew(["prs"], 60000)) }); }
+  catch (e) { setShared("crew.github", { at: Date.now(), data: shared("crew.github")?.data ?? null, error: String(e.message ?? e) }); }
+}
+/** Pull requests of the user that need a hand, with the reason. */
+const stuck = (p) => p.conflict ? "conflict" : p.checks === "failed" ? "checks failed" : p.review === "CHANGES_REQUESTED" ? "changes requested" : p.review === "APPROVED" && p.checks !== "running" && !p.draft ? "ready to merge" : null;
+/** Opens a pull request, an issue or a Slack message as a page of the app. */
+const page = (kind, x) => open(kind === "slack" ? { kind, url: x.url, path: x.url, name: `${x.channel === "DM" ? x.from : x.channel}`, sub: `Slack, ${x.from}`, slack: x } : { kind, url: x.url, path: x.url, name: `#${x.number} ${x.title.slice(0, 40)}`, sub: x.repo });
+
 export async function startHub() {
-  globalThis[Symbol.for("crew.hub")] = { file, folder, picture, repos, scans, open, target, tabOf, put, glass, who, sample, wall: () => wall[0].map((c, i) => (c + wall[1][i]) / 2) };
+  globalThis[Symbol.for("crew.hub")] = { file, folder, picture, repos, scans, open, target, tabOf, put, glass, who, crew, needs, prs, stuck, page, sample, wall: () => wall[0].map((c, i) => (c + wall[1][i]) / 2) };
   sample();
   if (!map) map = JSON.parse((await readTextFile(`${appHome()}/${ICONS}/map.json`)) ?? "null");
 }
