@@ -1,9 +1,10 @@
 # JCC — setup Claude Code + pipeline coding
 
-Repo ini isinya dua hal:
+Repo ini isinya tiga hal:
 
 1. **`install.sh`**: sekali jalan langsung masang semua plugin, skill, CLI tool, MCP, dan `CLAUDE.md` global.
 2. **Plugin `jcc`**: workflow coding dari ide sampai deploy (`/jcc:*`). Plugin ini ngatur tools yang udah ke-install (ECC, superpowers, GitNexus, Browser Harness, e2e, reverse-skill, dll) dan ngasih standar engineering yang sama di semua project.
+3. **`herdr/`**: tampilan dan sistem leader/worker buat aplikasi desktop [Herdr](https://herdr.dev). Satu tab jadi leader, dia yang bagi kerjaan ke agent lain. Detailnya di [bagian Herdr](#herdr-leader--worker).
 
 ## Install
 
@@ -12,11 +13,12 @@ git clone https://github.com/koriebruh/JCC.git ~/JCC && cd ~/JCC
 ./install.sh --dry-run        # liat dulu command apa aja yang bakal jalan
 ./install.sh                  # install semua, aman di-run ulang (sekalian update)
 ./install.sh jcc claude-md    # cuma pipeline + CLAUDE.md
+./install.sh herdr            # cuma tampilan + sistem leader/worker Herdr
 ```
 Butuh `git` dan Node.js ≥ 22. `uv`, `gh`, dan Claude Code dipasang otomatis kalau belum ada.
 Habis install: `gh auth login`, restart Claude Code, aktifin remote debugging Chrome buat browser-harness.
 
-Update: `cd ~/JCC && git pull`, terus restart Claude Code (atau `/reload-plugins`). Plugin `jcc` dibaca langsung dari folder ini, jadi gak perlu install ulang.
+Update: `cd ~/JCC && git pull`, terus restart Claude Code (atau `/reload-plugins`). Plugin `jcc` dibaca langsung dari folder ini, jadi gak perlu install ulang. Khusus Herdr, jalanin juga `./install.sh herdr` biar perubahan disalin ke aplikasinya.
 
 ## Command
 
@@ -108,6 +110,26 @@ docs/
 - MERGED/DONE dibaca langsung dari GitHub (PR merged, plus komentar `JCC: deployed …` setelah deploy). Pipeline gak pernah commit langsung ke main.
 - Kalau repo tim gak mau file plan ikut ke-commit, pipeline bakal nanya dan pindahin ke `.jcc/` di worktree utama (gak ke-commit).
 
+## Herdr: leader + worker
+
+Pasang di komputer baru:
+1. Install Herdr dari https://herdr.dev, buka sekali, tutup.
+2. `cd ~/JCC && git pull && ./install.sh herdr`
+3. Buka Herdr → Settings → Look → pilih layout **Crew**.
+4. Login konektor (Slack, Atlassian, Gmail, …) lewat `/mcp` di Claude, dan `gh auth login`. ID Slack dan Jira dicari sendiri pas pertama kali dipakai.
+5. Opsional: isi `vault` di `~/.config/crew/config.json` pakai folder vault Obsidian, biar memori leader disimpan di situ.
+
+Cara pakai: `Ctrl+Shift+T` buka leader baru. Ngomong aja ke leader ("review PR 12", "cek pesan si A di Slack", "kerjain ini pakai Codex"), dia yang bikin worker, worktree, dan kartu di Board. `Ctrl+Shift+P` cari perintah, `Ctrl+Shift+G` buka Board.
+
+| Isi | Buat apa |
+|---|---|
+| `herdr/mods`, `layouts`, `themes`, `keys.json` | Tampilan: header kaca, sidebar, panel, karakter agent |
+| `herdr/bin/crew` | Command `crew` (leader, spawn, board, ask, …) |
+| `herdr/crew/*.md` | Peran leader dan worker |
+| `herdr/sync.sh` | Habis ngubah tampilan di aplikasi, jalanin ini buat nyalin balik ke repo. Berhenti sendiri kalau ada data pribadi |
+
+File lama yang ketimpa disimpan di `~/.config/herdr-app/crew-backup/`. `config.json` punya kamu gak pernah ditimpa dan gak pernah masuk repo.
+
 ## Tips biar hasilnya optimal
 - Satu fitur per sesi. `/clear` setelah satu step selesai, terus lanjut pakai `/jcc:next`.
 - Kasih ticket id kalau ada (tanpa ticket, ID-nya jadi `NT-<slug>`, branch `feat/NT-<slug>`). Bilang juga kalau ada Confluence, vault Obsidian, atau dokumen spec (pdf/docx dikonversi pakai AnyDoc).
@@ -119,6 +141,7 @@ docs/
 install.sh                      daftar marketplace, plugin, skill, tools (edit list di bagian atas)
 CLAUDE.md                       panduan tools, di-merge ke ~/.claude/CLAUDE.md
 .claude-plugin/marketplace.json repo ini sekaligus jadi marketplace plugin
+herdr/                          layout Crew, mods, command crew (lihat bagian Herdr)
 plugins/jcc/skills/
   next scan kickoff plan build fix check ship decide   satu SKILL.md per step
   standards/SKILL.md            kontrak pipeline (artifact, status flow, gate, cara nanya)

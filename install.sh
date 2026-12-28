@@ -6,7 +6,7 @@
 #   ./install.sh plugins mcp      # only some sections
 #   ./install.sh --dry-run        # print commands, change nothing
 #
-# Sections: prereqs plugins tools skills mcp jcc hooks claude-md
+# Sections: prereqs plugins tools skills mcp jcc hooks claude-md herdr
 # To add/remove something, edit the lists below — nothing else needs to change.
 set -uo pipefail
 
@@ -252,6 +252,48 @@ claude_md() {
   { printf '%s\n' "$begin"; cat "$HERE/CLAUDE.md"; printf '%s\n' "$end"; } >> "$target"
 }
 
+herdr() {
+  # Crew: leader and worker agents in the Herdr desktop app. Source: herdr/, see herdr/sync.sh.
+  log "Herdr crew"
+  local src="$HERE/herdr" app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}" crew="$HOME/.config/crew" bin="$HOME/.local/bin"
+  if [ ! -f "$app/keys.json" ]; then
+    warn "Herdr is not set up here: install it from https://herdr.dev, open it once, then run: ./install.sh herdr"
+    return 0
+  fi
+  have python3 || { warn "python3 missing"; FAILED+=(python3); return; }
+  # What is replaced goes here first; your own config.json is never touched.
+  local old="$app/crew-backup/$(date +%Y%m%d-%H%M%S)"
+  printf '  copy mods, layout, theme, crew command and roles into %s, %s, %s\n  (files it replaces are kept in %s)\n' "$app" "$bin" "$crew" "$old"
+  [ "$DRY_RUN" = 1 ] && return
+
+  local f
+  put() { # put <file or folder> <target>: back up what differs, then replace it
+    if [ -e "$2" ]; then
+      diff -rq -x gpui-kit.d.ts -x jsconfig.json "$1" "$2" >/dev/null 2>&1 && return
+      mkdir -p "$old" && mv "$2" "$old/"
+    fi
+    { mkdir -p "$(dirname "$2")" && cp -R "$1" "$2"; } || FAILED+=("copy $2")
+  }
+  for f in "$src"/mods/*; do put "$f" "$app/mods/$(basename "$f")"; done
+  for f in "$src"/layouts/*; do put "$f" "$app/layouts/$(basename "$f")"; done
+  for f in "$src"/themes/*; do put "$f" "$app/themes/$(basename "$f")"; done
+  put "$src/bin/crew" "$bin/crew"; chmod +x "$bin/crew"
+  put "$src/crew/leader.md" "$crew/leader.md"
+  put "$src/crew/worker.md" "$crew/worker.md"
+  [ -f "$crew/config.json" ] || cp "$src/config.example.json" "$crew/config.json"
+  python3 "$src/merge.py" "$app/keys.json" "$CLAUDE_DIR/settings.json" "$HOME/.codex" || FAILED+=("Herdr keys and hooks")
+
+  if have fc-list && ! fc-list | grep -i 'FantasqueSansM Nerd Font' >/dev/null; then
+    local fonts="$HOME/.local/share/fonts/FantasqueSansMNerd"
+    [ "$(uname -s)" = Darwin ] && fonts="$HOME/Library/Fonts"
+    run mkdir -p "$fonts" &&
+      run sh -c 'curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/FantasqueSansMono.tar.xz | tar -xJ -C "$1"' sh "$fonts" &&
+      run fc-cache -f "$fonts"
+  fi
+  have crew || warn "add $bin to your PATH"
+  log "Herdr: choose the layout Crew in Settings > Look. New leader: Ctrl+Shift+T."
+}
+
 # ----------------------------------------------------------------- main ---
 
 SECTIONS=()
@@ -262,11 +304,11 @@ for a in "$@"; do
     *) SECTIONS+=("$a") ;;
   esac
 done
-[ ${#SECTIONS[@]} -eq 0 ] && SECTIONS=(prereqs plugins tools skills mcp jcc hooks claude-md)
+[ ${#SECTIONS[@]} -eq 0 ] && SECTIONS=(prereqs plugins tools skills mcp jcc hooks claude-md herdr)
 
 for s in "${SECTIONS[@]}"; do
   case "$s" in
-    prereqs|plugins|tools|skills|mcp|jcc|hooks) "$s" ;;
+    prereqs|plugins|tools|skills|mcp|jcc|hooks|herdr) "$s" ;;
     claude-md) claude_md ;;
     *) warn "unknown section: $s"; exit 1 ;;
   esac

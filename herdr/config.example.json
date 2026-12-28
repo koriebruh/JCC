@@ -1,0 +1,7 @@
+{
+  "leader": "claude",
+  "worker": "claude",
+  "max_workers": 3,
+  "permission_mode": "auto",
+  "vault": ""
+}

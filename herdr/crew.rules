@@ -1,0 +1,2 @@
+# The crew leader may look things up without asking: these only read.
+prefix_rule(pattern = ["crew", ["ask", "tools", "list", "overview", "notes"]], decision = "allow")

@@ -10,7 +10,14 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 
 // The surface shared by the crew popups, from crew-tabs/hub.js; they open with frame "none".
-const glass = (el) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el);
+const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);
+
+// A Claude or Codex as its character, drawn by crew-tabs/hub.js; anything else as its program's icon.
+function face(program, labels, name, status, size, small, color) {
+  // `crew leader` wraps its agent, so the terminal's own program can read as Python: the label knows.
+  const role = labels?.["crew.role"], pic = globalThis[Symbol.for("crew.hub")]?.who(labels?.["crew.agent"] ?? program?.key ?? program?.name, role, name, status);
+  return pic ? image(pic).size(size).flex_none() : icon(program, small, color);
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -59,6 +66,7 @@ function title(tab, l) {
   const telling = live && live !== (l?.terminal ?? l?.address) && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
   return (tab.name === prog || !tab.named) && telling ? live : tab.name;
 }
+const SUB_H = 32; // a sub-agent's row; the hand-over light counts in these
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
@@ -173,7 +181,7 @@ export default class Agents extends View {
         })
         .child(svg(`mods/workspace-chrome/${s.icon}.svg`).size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().child(s.label))
-        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground))))));
+        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground))))), this);
   }
 
   peek(addr) {
@@ -215,9 +223,9 @@ export default class Agents extends View {
   flight(t, address, index) {
     const f = this.flights?.get(address);
     if (!f) return null;
-    const down = f.way === "down", color = (down ? t.ansi3 : t.ansi2).slice(0, 7), top = -(index * 26 + 12);
+    const down = f.way === "down", color = (down ? t.ansi3 : t.ansi2).slice(0, 7), top = -(index * SUB_H + 12), mid = SUB_H / 2;
     // Down: along the line, then into the row. Up: the same way back.
-    const at = down ? [[top, 39], [13, 39], [13, 52], [13, 52]][f.step] : [[13, 52], [13, 39], [top, 39], [top, 39]][f.step];
+    const at = down ? [[top, 30], [mid, 30], [mid, 43], [mid, 43]][f.step] : [[mid, 43], [mid, 30], [top, 30], [top, 30]][f.step];
     const dot = (size, alpha, ms) => div().absolute().top(at[0] - size / 2).left(at[1] - size / 2).size(size).rounded_full().bg(color + alpha)
       .opacity(f.step === 3 ? 0 : 1).transition("top", { duration: ms, easing: "ease-in-out" }).transition("left", { duration: ms / 2 }).transition("opacity", 500);
     return [dot(16, "38", 700), dot(5, "80", 800), dot(7, "ff", 620)];
@@ -238,17 +246,18 @@ export default class Agents extends View {
   subRow(t, s, shown, compact, index = 0) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
-    const pic = icon(k.program, 14, t.foreground);
+    const worker = k.labels?.["crew.role"] === "worker";
+    const pic = face(k.program, k.labels, k.name, st, worker ? 28 : 22, 14, t.foreground);
     const on = k.address === shown;
-    const worker = k.labels?.["crew.role"] === "worker", busy = worker && st === "working", flight = this.flight(t, k.address, index);
+    const busy = worker && st === "working", flight = this.flight(t, k.address, index);
     const fresh = flight && this.flights.get(k.address).way === "down", line = busy || flight ? (flight && !fresh ? t.ansi2 : t.ansi3) : t.input;
     return h_flex()
       .relative()
       .id(`sub-${k.address}`)
-      .pl(39)
+      .pl(30)
       .pr(8)
       .rounded(8)
-      .h(26)
+      .h(SUB_H)
       .flex_none()
       .gap(0)
       .items_center()
@@ -258,10 +267,11 @@ export default class Agents extends View {
       .when(Boolean(fresh), (el) => el.child(div().absolute().inset_0().rounded(8).bg(t.ansi3.slice(0, 7) + "2e").opacity(this.flights.get(k.address).step === 2 ? 1 : 0).transition("opacity", 500)))
       .hover((s) => s.bg(t.hover))
       .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
-      .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
-        .when(Boolean(l), el => el.border_l(1.5).border_color(line)).when(busy, el => el.loop("opacity", { from: 0.35, to: 1, period: 1600 }))
-        .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
-      .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
+      // A corner to this row; the line runs on below it while more rows follow.
+      .children(s.lines.map(l => div().relative().w(9).h(SUB_H).mr(4).flex_none().when(busy, el => el.loop("opacity", { from: 0.45, to: 1, period: 1600 }))
+        .when(l === "└" || l === "├", el => el.child(div().absolute().top(-4).left(0).w(9).h(SUB_H / 2 + 4).border_l(1.5).border_b(1.5).rounded_bl(6).border_color(line)))
+        .when(l === "├" || l === "│", el => el.child(div().absolute().top(-4).left(0).w(2).h(SUB_H + 4).border_l(1.5).border_color(t.input)))))
+      .when(Boolean(pic), el => el.child(div().mr(6).child(pic)))
       .child(div().flex_1().truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
       .when(Boolean(k.labels?.["crew.card"]), (el) => el.child(div().mr(6).px(5).rounded(4).bg("#ffffff14").text_size(10.5).text_color(t.dim).child(k.labels["crew.card"])))
       .child(this.status(t, { status: st }, compact))
@@ -290,6 +300,7 @@ export default class Agents extends View {
     this.migratePins(all);
     this.watchCrew(cx, all);
     const leaders = new Set(all.filter((k) => k.labels?.["crew.role"] === "leader").map((k) => k.address));
+    const labelsOf = new Map(all.map((k) => [k.address, k.labels]));
     const shown = focused()?.agent;
     const now = Date.now();
     this.track(list, now);
@@ -363,7 +374,8 @@ export default class Agents extends View {
     }
 
     const row = (a, i, subs = []) => {
-      const pic = icon(a.program, 16, t.foreground);
+      const leader = leaders.has(a.address);
+      const pic = face(a.program, labelsOf.get(a.address), a.name, a.status, leader ? 36 : 26, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -410,11 +422,11 @@ export default class Agents extends View {
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
-        .h(30)
+        .h(leader ? 42 : 34)
         .flex_none()
         .rounded(8)
         .items_center()
-        .gap(9)
+        .gap(leader ? 7 : 9)
         .when(a.focused, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
@@ -430,7 +442,6 @@ export default class Agents extends View {
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
           })).child(pic)))
-        .when(leaders.has(a.address), el => el.child(svg("mods/crew-panel/leader.svg").size(14).flex_none().text_color(t.ansi3)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
           .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
@@ -487,8 +498,8 @@ export default class Agents extends View {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
+      .border_t(2)
+      .border_color("#ffffff52")
       .text_size(13)
       .when(!collapsed, (el) =>
         el.child(

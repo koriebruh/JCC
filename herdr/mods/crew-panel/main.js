@@ -5,7 +5,7 @@ import { theme, props, run, exec, notify, closeOverlay, openOverlay, terminals, 
 import { where, crew, ago, STATUSES } from "./crew.js";
 
 // The surface shared by the crew popups, from crew-tabs/hub.js; they open with frame "none".
-const glass = (el) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el);
+const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);
 
 const hub = () => globalThis[Symbol.for("crew.hub")];
 const icon = (name, size = 14) => svg(`mods/crew-panel/${name}.svg`).size(size).flex_none();
@@ -175,7 +175,7 @@ export default class Crew extends View {
   }
 
   head(t, title, sub, ...right) {
-    return h_flex().h(40).px(14).gap(8).flex_none().items_center()
+    return h_flex().h(40).px(14).gap(8).flex_none().items_center().border_b(2).border_color("#ffffff52")
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
       .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(sub ?? ""))
       .children(right);
@@ -199,7 +199,7 @@ export default class Crew extends View {
     if (!g.repo) return [head, this.empty(t, "No git repository here.")];
     return [this.head(t, "Git", g.repo, this.about(t, g.root, "diff"), this.about(t, g.root, "history"), this.action(t, "git-new", "plus", "New worktree", () => {
       const at = where();
-      if (at) openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: at.space.id, folder: at.cwd, action: "new" } });
+      if (at) openOverlay({ mod: "crew-worktree", kind: "dialog", frame: "none", width: 460, height: 280, props: { space: at.space.id, folder: at.cwd, action: "new" } });
     })), v_flex().id("git-list").flex_1().min_h(0).pb(12).overflow_y_scrollbar().children(this.branches(t, g, ""))];
   }
 
@@ -436,7 +436,8 @@ export default class Crew extends View {
         .when(Boolean(note), (el) => el.child(div().text_size(11.5).line_height(1.38).max_h(32).overflow_hidden().text_color(t.muted).child(note ?? "")))
         .child(h_flex().gap(6).items_center().text_size(11.5).text_color(t.dim)
           .when(Boolean(c.worker), (el) => el
-            .child(h_flex().size(20).flex_none().items_center().justify_center().rounded_full().bg(tint(color, "2e")).child(icon("worker", 12).text_color(color)))
+            .child(((pic) => pic ? image(pic).size(26).flex_none() : h_flex().size(20).flex_none().items_center().justify_center().rounded_full().bg(tint(color, "2e")).child(icon("worker", 12).text_color(color)))(
+              globalThis[Symbol.for("crew.hub")]?.who(w ? w.labels["crew.agent"] ?? w.program?.key ?? w.program?.name : c.agent ?? "claude", "worker", c.worker, w ? w.status : c.status === "done" || c.status === "blocked" ? c.status : "idle")))
             .child(div().min_w(0).truncate().text_color(w ? t.foreground : t.dim).child(c.worker)))
           .when(w?.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)))
           .child(div().flex_1()).children([step(-1, "left"), step(1, "right")].filter(Boolean)));
@@ -469,6 +470,6 @@ export default class Crew extends View {
         .child(div().truncate().text_size(11.5).text_color(t.dim).child(folder.replace(home(), "~"))))
       .children(choices.map(([name, pic, , key], i) => h_flex().id(`choice-${i}`).h(36).px(10).gap(10).items_center().rounded(10).cursor_pointer()
         .when(i === 0, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).on_click(() => go(i))
-        .child(pic).child(div().flex_1().text_color(t.foreground).child(name)).child(div().text_size(11).text_color(t.dim).child(key)))));
+        .child(pic).child(div().flex_1().text_color(t.foreground).child(name)).child(div().text_size(11).text_color(t.dim).child(key)))), this);
   }
 }

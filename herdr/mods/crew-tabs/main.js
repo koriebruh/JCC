@@ -208,8 +208,8 @@ export default class Tabs extends View {
           if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
           else run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-        .when(Boolean(role), el => el.child(svg(`mods/crew-panel/${role}.svg`).size(14).flex_none().text_color(role === "leader" ? t.ansi3 : t.accent)))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "crew-context", kind: "popup", frame: "none", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+        .when(Boolean(role), el => { const pic = hub?.who(labels[lead?.terminal]?.["crew.agent"] ?? program?.key ?? program?.name, role, lead?.name, c.status === "working" ? "idle" : c.status); return el.child(pic ? image(pic).size(22).flex_none() : svg(`mods/crew-panel/${role}.svg`).size(14).flex_none().text_color(role === "leader" ? t.ansi3 : t.accent)); })
         .when(lead?.mod === "crew-panel", el => el.child(svg("mods/crew-panel/board.svg").size(14).flex_none().text_color(t.accent)))
         .when(lead?.mod === "crew-viewer" && Boolean(hub), el => el.child(image(hub.picture(hub.target(c.id) ?? { path: name })).size(15).flex_none()))
         .when(Boolean(program?.icon) && !role, el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))

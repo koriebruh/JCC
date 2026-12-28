@@ -3,7 +3,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
 
 // The surface shared by the crew popups, from crew-tabs/hub.js; they open with frame "none".
-const glass = (el) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el);
+const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
 const KNOWN = "new-menu.agents";
@@ -100,8 +100,8 @@ export default class NewMenu extends View {
         startAgent(agent);
       })
       .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new")))
-      .child(this.row("leader-claude", svg("mods/crew-panel/leader.svg").size(14).text_color(t.foreground), "Leader (Claude)", () => run("tab.new", { space: space?.id, argv: ["crew", "leader", "--with", "claude"] })))
-      .child(this.row("leader-codex", svg("mods/crew-panel/leader.svg").size(14).text_color(t.foreground), "Leader (Codex)", () => run("tab.new", { space: space?.id, argv: ["crew", "leader", "--with", "codex"] })))
+      .child(this.row("leader-claude", image("mods/crew-agents/who/claude-leader.png").size(22).mx(-4), "Leader (Claude)", () => run("tab.new", { space: space?.id, argv: ["crew", "leader", "--with", "claude"] })))
+      .child(this.row("leader-codex", image("mods/crew-agents/who/codex-leader.png").size(22).mx(-4), "Leader (Codex)", () => run("tab.new", { space: space?.id, argv: ["crew", "leader", "--with", "codex"] })))
       .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Agent without a role"))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,
@@ -109,7 +109,7 @@ export default class NewMenu extends View {
         .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
       .child(div().h(1).mx(4).my(5).bg(t.border))
       .child(this.row("space", div().w(14).child("+"), "New space", () => run("space.new"), shortcut("space.new")))
-      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
-      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space))));
+      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "crew-worktree", kind: "dialog", frame: "none", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
+      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "crew-worktree", kind: "dialog", frame: "none", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space))), this);
   }
 }

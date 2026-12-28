@@ -1,6 +1,7 @@
 // What the crew mods share. A mod cannot import from another mod's folder, so the header, which is
 // always on screen, puts this on globalThis: globalThis[Symbol.for("crew.hub")].
-import { spaces, panes, run, shared, setShared, readTextFile, appHome, exec, home } from "herdr";
+import { Background, PathBuilder, div } from "gpui-kit";
+import { spaces, panes, run, shared, setShared, readTextFile, appHome, exec, home, layout, settings } from "herdr";
 
 const ICONS = "mods/crew-viewer/file-icons";
 let map = null;
@@ -48,10 +49,68 @@ function put(tab, value) {
 }
 
 /** The surface of the crew popups and dialogs, opened with frame "none": darker than the cards, so text stays readable. */
-function glass(el) {
-  const g = shared("crew.glass") ?? {}, tint = (g.tint ?? 30) / 100, depth = (g.depth ?? 60) / 100;
-  const hex = (n) => Math.round(n * 255).toString(16).padStart(2, "0");
-  return el.rounded(Math.min(g.radius ?? 16, 18)).overflow_hidden().bg(`#1b1e25${hex(0.86 + 0.12 * tint)}`).border(1).border_color(`#ffffff${hex(0.14 + 0.24 * depth)}`).shadow_lg();
+// Herdr cannot blur what is behind a popup inside its own window, so the glass is painted: the
+// wallpaper's own colours, as a strong blur would leave them, lit from the top left.
+let wall = [[104, 116, 138], [84, 94, 116]];
+const hex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0");
+const mix = (a, b, k, alpha) => "#" + a.map((c, i) => hex(c + (b[i] - c) * k)).join("") + hex(alpha * 255);
+const DARK = [22, 25, 32];
+
+const JOBS = [["reviewer", /review|audit|check|test|qa|\bpr\b|research|scan|inspect/], ["fixer", /fix|bug|debug|repair|hotfix|patch|incident/], ["builder", /build|feat|add|make|create|implement|refactor|migrat|infra|deploy/]];
+
+/** The character of a Claude or Codex: `role` is leader, worker or nothing. A worker's outfit follows
+ *  its name, or a fixed pick from it, so the same worker always looks the same. Null: use the program's icon. */
+function who(key, role, name, status) {
+  name ??= "";
+  const kind = /codex/i.test(key ?? "") ? "codex" : /claude/i.test(key ?? "") ? "claude" : null;
+  if (!kind) return null;
+  const job = role === "leader" ? "leader" : role !== "worker" ? "plain"
+    : JOBS.find(([, words]) => words.test(name.toLowerCase()))?.[0] ?? JOBS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 3][0];
+  const pose = status === "working" ? "-working.webp" : status === "blocked" || status === "done" ? `-${status}.png` : ".png";
+  return `mods/crew-agents/who/${kind}-${job}${pose}`;
+}
+
+// A rounded rectangle as one path; the points are percentages of its box, so zoom keeps it exact.
+function box(w, h, r, builder) {
+  const x = (n) => `${(n / w) * 100}%`, y = (n) => `${(n / h) * 100}%`, k = r * 0.4477;
+  return builder.move_to(x(r), y(0)).line_to(x(w - r), y(0)).cubic_bezier_to(x(w), y(r), x(w - k), y(0), x(w), y(k))
+    .line_to(x(w), y(h - r)).cubic_bezier_to(x(w - r), y(h), x(w), y(h - k), x(w - k), y(h))
+    .line_to(x(r), y(h)).cubic_bezier_to(x(0), y(h - r), x(k), y(h), x(0), y(h - k))
+    .line_to(x(0), y(r)).cubic_bezier_to(x(r), y(0), x(0), y(k), x(k), y(0)).close().build();
+}
+
+/** The glass surface around a popup's content. `view` remembers the size, which the path needs; `tall`: fill a popup of a set height. */
+function glass(el, view, tall) {
+  const g = shared("crew.glass") ?? {}, tint = (g.tint ?? 30) / 100, depth = (g.depth ?? 60) / 100, r = Math.min(g.radius ?? 16, 18);
+  const { w, h } = view.glassSize ?? {}, white = (n) => `#ffffff${hex(255 * n)}`;
+  const layer = (path, angle, from, to, inset = 0) => globalThis.window.paint_path(path, Background.linear_gradient(angle, from, to)).absolute().top(inset).left(inset).right(inset).bottom(inset);
+  const rim = (d) => box(w - d, h - d, r - d / 2, PathBuilder.stroke(1));
+  const top = mix(wall[0], DARK, 0.42 + 0.5 * tint, 0.95 + 0.04 * tint), low = mix(wall[1], DARK, 0.68 + 0.3 * tint, 0.96 + 0.03 * tint);
+  return div().relative().w_full().when(Boolean(tall), (x) => x.h_full()).min_h(0).flex().flex_col().rounded(r).shadow_lg()
+    .on_size_change((size, cx) => {
+      const zoom = settings().zoom || 1, now = { w: size.width / zoom, h: size.height / zoom };
+      if (Math.abs(now.w - (w ?? 0)) > 0.5 || Math.abs(now.h - (h ?? 0)) > 0.5) { view.glassSize = now; cx.notify(); }
+    })
+    .when(!w, (x) => x.bg(low))
+    .when(Boolean(w && h), (x) => x.children([
+      layer(box(w, h, r, PathBuilder.fill()), 165, top, low),
+      layer(box(w, h, r, PathBuilder.fill()), 180, white(0.05 + 0.1 * depth), white(0)),
+      layer(rim(1), 180, white(0.25 + 0.55 * depth), white(0.1), 0.5),
+      layer(rim(1), 180, white(0), white(0.4 * depth), 0.5),
+      layer(rim(5), 180, white(0.16 * depth), white(0), 2.5),
+    ]))
+    .child(el.relative());
+}
+
+/** Takes the glass colours from the layout's picture, else from the desktop wallpaper. Without either tool, keeps the default. */
+async function sample() {
+  const picture = layout()?.background?.image;
+  const r = await exec("sh", ["-c", `f="$1"
+[ -n "$f" ] || f=$({ swww query || awww query; } 2>/dev/null | sed -n 's/.*image: //p' | head -1)
+[ -f "$f" ] && magick "$f[0]" -resize '1x2!' -depth 8 rgb:- | od -An -tu1`, "sample", picture ? `${appHome()}/${picture}` : ""]).catch(() => null);
+  const n = (r?.stdout ?? "").trim().split(/\s+/).map(Number);
+  if (n.length === 6 && n.every((x) => x >= 0 && x <= 255)) wall = [n.slice(0, 3), n.slice(3)];
+  return wall;
 }
 
 /** Opens a file in the middle, as a tab. Like VS Code: a click reuses the space's preview tab, a double click keeps it. */
@@ -69,6 +128,7 @@ function open(want, pin = false) {
 }
 
 export async function startHub() {
-  globalThis[Symbol.for("crew.hub")] = { file, folder, picture, repos, scans, open, target, tabOf, put, glass };
+  globalThis[Symbol.for("crew.hub")] = { file, folder, picture, repos, scans, open, target, tabOf, put, glass, who, sample, wall: () => wall[0].map((c, i) => (c + wall[1][i]) / 2) };
+  sample();
   if (!map) map = JSON.parse((await readTextFile(`${appHome()}/${ICONS}/map.json`)) ?? "null");
 }

@@ -10,6 +10,11 @@
       }
     },
     "ctrl-shift-s": "tab.new",
-    "ctrl-shift-g": "mod.open:crew-panel"
+    "ctrl-shift-g": "mod.open:crew-panel",
+    "ctrl-shift-p": "mod.open:crew-palette",
+    "ctrl-shift-k": "mod.open:crew-picker",
+    "ctrl-shift-/": "mod.open:crew-help",
+    "ctrl-shift-?": "mod.open:crew-help",
+    "ctrl-?": "mod.open:crew-help"
   }
 }

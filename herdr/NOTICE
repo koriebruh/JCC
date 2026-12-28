@@ -3,3 +3,4 @@ Herdr Glass, both under the Apache License 2.0 (https://www.apache.org/licenses/
 Each file says at the top what it was copied from; the changes are by koriebruh.
 
 mods/crew-viewer/file-icons: Material Icon Theme, MIT, see the LICENSE file in that folder.
+mods/crew-agents/who: characters made for this project with Codex image generation.

@@ -8,7 +8,7 @@ import { v_flex, h_flex, Slider, SliderState, SliderTrack, SliderIndicator, Slid
 import { props, closeOverlay, theme, exec, appHome, shared, setShared, readTextFile, writeTextFile, checking } from "herdr";
 
 // The surface shared by the crew popups, from crew-tabs/hub.js; they open with frame "none".
-const glass = (el) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el);
+const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);
 
 const SHIPPED = ["main", "terminals", "win98"];
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
@@ -50,7 +50,7 @@ const glassColor = (rgb, light, a) => "#" + rgb.map((c) => hex(c + (255 - c) * l
 const CARD = [21, 23, 29], PANE = [33, 37, 43];
 
 /** Writes the glass into a layout: lit from the top left, darker below. */
-export function paint(d, g) {
+export function paint(d, g, wall = [94, 105, 127]) {
   const n = nodes(d), tint = g.tint / 100, depth = g.depth / 100, card = 0.1 + 0.75 * tint, pane = 0.6 + 0.38 * tint;
   const border = { width: 1, color: glassColor([255, 255, 255], 0, 0.14 + 0.36 * depth) };
   const shadow = depth < 0.2 ? "sm" : depth < 0.5 ? "md" : "lg";
@@ -62,7 +62,8 @@ export function paint(d, g) {
     if (id !== "status") n[id].shadow = shadow;
   }
   // The surface of Herdr's own dialogs and notifications; the same as glass() in crew-tabs/hub.js.
-  if (d.colors) d.colors.popover = glassColor([27, 30, 37], 0, 0.86 + 0.12 * tint);
+  // One colour is all Herdr takes for them: the middle of the gradient.
+  if (d.colors) d.colors.popover = glassColor(wall.map((c, i) => c + ([22, 25, 32][i] - c) * (0.55 + 0.4 * tint)), 0, 0.92 + 0.06 * tint);
   const frame = n.main?.content?.pane;
   if (frame) Object.assign(frame, { background: glassColor(PANE, 0, pane), radius: g.radius, border, focus: { width: 1, color: glassColor([255, 255, 255], 0, 0.35 + 0.4 * depth) } });
 }
@@ -158,7 +159,7 @@ export default class Background extends View {
     this.glass = g;
     for (const [id] of SLIDERS) if (this.sliders[id].value() !== g[id]) this.sliders[id].set_value(g[id]);
     setShared("crew.glass", g);
-    this.edit(cx, (d) => paint(d, g));
+    this.edit(cx, (d) => paint(d, g, globalThis[Symbol.for("crew.hub")]?.wall()));
   }
 
   // Finder on macOS, the file manager elsewhere.
@@ -215,6 +216,6 @@ export default class Background extends View {
         .child(v_flex().h(Math.min(Math.ceil(shown.length / PER_ROW), GRID_ROWS) * TILE_ROW - 6)
           .child(v_flex().id("bg-grid").flex_1().min_h(0).overflow_y_scrollbar().mode("always")
             .child(h_flex().flex_wrap().gap(6).children(shown.map(tile))))))
-      .when(Boolean(this.message), el => el.child(div().text_size(12).text_color(t.blocked).child(this.message))));
+      .when(Boolean(this.message), el => el.child(div().text_size(12).text_color(t.blocked).child(this.message))), this);
   }
 }

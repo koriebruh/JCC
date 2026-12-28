@@ -1,0 +1,49 @@
+"""Adds the crew keys, hooks and status line to this computer's own files. Everything else in them stays.
+merge.py <keys.json> <Claude settings.json> <.codex folder>"""
+import json, os, shutil, sys
+
+keys, claude, codex = sys.argv[1:]
+here = os.path.dirname(os.path.abspath(__file__))
+line = os.path.join(here, "statusline.sh")
+
+
+def edit(path, change):
+    data = json.load(open(path)) if os.path.exists(path) else {}
+    before = json.dumps(data)
+    change(data)
+    if json.dumps(data) == before:
+        return
+    if os.path.exists(path):
+        shutil.copy(path, path + ".bak")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "w") as f:
+        f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    os.replace(path + ".new", path)
+    print("  updated", path)
+
+
+def hooks(data):
+    for event, word in (("SessionStart", "start"), ("Stop", "stop")):
+        groups = data.setdefault("hooks", {}).setdefault(event, [])
+        if f"crew hook {word}" in json.dumps(groups):
+            continue
+        entry = {"hooks": [{"type": "command", "command": f'[ -z "$CREW_ROLE" ] || crew hook {word}', "timeout": 10}]}
+        groups.append({"matcher": "startup|resume|clear|compact", **entry} if word == "start" else entry)
+
+
+def settings(data):
+    hooks(data)
+    now = json.dumps(data.get("statusLine", ""))
+    if "statusLine" not in data:
+        data["statusLine"] = {"type": "command", "command": f'bash "{line}"'}
+    elif "crew/status" not in now and "statusline.sh" not in now:
+        print("  ! you have your own status line; for context and limits in Herdr, add what herdr/statusline.sh does")
+
+
+crew_keys = json.load(open(os.path.join(here, "keys.json")))["layout:crew"]
+edit(keys, lambda d: d.setdefault("layout:crew", {}).update(crew_keys))
+edit(claude, settings)
+if os.path.isdir(codex):
+    edit(os.path.join(codex, "hooks.json"), hooks)
+    os.makedirs(os.path.join(codex, "rules"), exist_ok=True)
+    shutil.copy(os.path.join(here, "crew.rules"), os.path.join(codex, "rules", "crew.rules"))

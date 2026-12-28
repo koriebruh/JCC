@@ -6,7 +6,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { spaces, agents, focused, theme, run, window, keys, exec, home, appHome, props, readTextFile, openOverlay, shared, setShared, checking } from "herdr";
 
 // The surface shared by the crew popups, from crew-tabs/hub.js; they open with frame "none".
-const glass = (el) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el);
+const glass = (el, view) => (globalThis[Symbol.for("crew.hub")]?.glass ?? ((x) => x.bg(theme().popover)))(el, view);
 
 const pct = (n) => `${Math.round(n)}%`;
 const gb = (kb) => `${(kb / 1048576).toFixed(kb < 10485760 ? 1 : 0)}G`;
@@ -96,7 +96,7 @@ export default class Status extends View {
       .when(Boolean(s.disk), (el) => el.child(row("Disk", 100 * (1 - s.disk.free / s.disk.total), `${gb(s.disk.free)} free`)))
       .when(Boolean(s.battery), (el) => el.child(row("Battery", null, `${s.battery.level}%${s.battery.charging ? ", plugged in" : ""}`)))
       .child(title("Claude Code", "icons/claude.svg")).children(plan(u.claude_limits)).children(tokens(u.claude))
-      .child(title("Codex", "icons/codex.svg")).children(plan(u.codex_limits)).children(tokens(u.codex)));
+      .child(title("Codex", "icons/codex.svg")).children(plan(u.codex_limits)).children(tokens(u.codex)), this);
   }
 
   render() {
@@ -133,6 +133,6 @@ export default class Status extends View {
         .when(Boolean(s.gpu?.total) && wide > 1000, (el) => el.child(meter("gpu", "Graphics card", s.gpu.use)))
         .when(Boolean(s.disk) && wide > 1250, (el) => el.child(meter("hard-drive", "Free disk space", 100 * (1 - s.disk.free / s.disk.total), gb(s.disk.free))))
         .when(Boolean(s.battery) && wide > 1250, (el) => el.child(meter(s.battery.charging ? "battery-charging" : "battery-medium", "Battery", 100 - s.battery.level, `${s.battery.level}%`))))
-      .when(wide > 1350, (el) => el.child(div().id("palette").flex_none().text_color(t.dim).cursor_pointer().hover((x) => x.text_color(t.foreground)).on_click(() => run("app.palette")).child(this.hint())));
+      .when(wide > 1350, (el) => el.child(div().id("palette").flex_none().text_color(t.dim).cursor_pointer().hover((x) => x.text_color(t.foreground)).on_click(() => run("mod.open", { name: "crew-palette" })).child(this.hint())));
   }
 }

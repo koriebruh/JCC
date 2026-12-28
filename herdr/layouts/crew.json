@@ -171,7 +171,7 @@
                       "mod": "crew-pane"
                     },
                     "reveal": "always",
-                    "height": 30,
+                    "height": 40,
                     "position": "top"
                   },
                   "background": "#21252bb6",
@@ -299,7 +299,7 @@
     "foreground": "#f2f4f8",
     "hover": "#ffffff1a",
     "muted": "#ffffffcc",
-    "popover": "#1b1e25e4",
+    "popover": "#31444def",
     "raised": "#ffffff26",
     "selected": "#ffffff33",
     "surface": "#24272e00"
@@ -322,5 +322,6 @@
   ],
   "preview": "layouts/herdr-glass.svg",
   "toast": "herdr-glass-toast",
-  "window_blur": true
+  "window_blur": true,
+  "terminal_menu": "crew-context"
 }
