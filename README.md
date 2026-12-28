@@ -6,6 +6,8 @@ Repo ini isinya tiga hal:
 2. **Plugin `jcc`**: workflow coding dari ide sampai deploy (`/jcc:*`). Plugin ini ngatur tools yang udah ke-install (ECC, superpowers, GitNexus, Browser Harness, e2e, reverse-skill, dll) dan ngasih standar engineering yang sama di semua project.
 3. **`herdr/`**: tampilan dan sistem leader/worker buat aplikasi desktop [Herdr](https://herdr.dev). Satu tab jadi leader, dia yang bagi kerjaan ke agent lain. Detailnya di [bagian Herdr](#herdr-leader--worker).
 
+![Leader di Herdr dengan tiga worker, header kaca di atas](herdr/images/leader.webp)
+
 ## Install
 
 ```bash
@@ -111,6 +113,10 @@ docs/
 - Kalau repo tim gak mau file plan ikut ke-commit, pipeline bakal nanya dan pindahin ke `.jcc/` di worktree utama (gak ke-commit).
 
 ## Herdr: leader + worker
+
+![Board: pertanyaan yang nunggu keputusan dan kartu tiap worker](herdr/images/board.webp)
+
+Isi di gambar cuma proyek contoh.
 
 Pasang di komputer baru:
 1. Install Herdr dari https://herdr.dev, buka sekali, tutup.
