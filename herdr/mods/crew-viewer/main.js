@@ -48,14 +48,15 @@ function repoRows(text) {
     body = rest.replace(/^\n+/, "");
   }
   for (const part of body.split(/^diff --git /m).slice(1)) {
-    const lines = part.replace(/\n$/, "").split("\n").map((l) => l.slice(0, 4000)), first = lines.findIndex((l) => l.startsWith("@@"));
+    const lines = part.replace(/\n$/, "").split("\n").map((l) => l.length > 4000 ? l.slice(0, 4000) + " … (line cut here)" : l), first = lines.findIndex((l) => l.startsWith("@@"));
     const head = first < 0 ? lines : lines.slice(0, first), path = (mark) => head.find((l) => l.startsWith(mark))?.slice(6);
     const name = path("+++ b/") ?? path("--- a/") ?? / b\/(.*)$/.exec(lines[0])?.[1] ?? lines[0];
-    const note = head.some((l) => l.startsWith("new file")) ? "new" : head.some((l) => l.startsWith("deleted")) ? "deleted" : head.some((l) => l.startsWith("Binary")) ? "binary" : "";
+    const note = head.some((l) => l.startsWith("new file")) ? "new" : head.some((l) => l.startsWith("deleted")) ? "deleted" : head.some((l) => l.startsWith("Binary")) ? "binary" : head.some((l) => l.startsWith("old mode")) ? "mode changed" : "";
     const lang = kindOf(name), changed = first < 0 ? [] : diffRows(lines.slice(first)).map((r) => ({ ...r, lang }));
     rows.push({ kind: "f", name, note, add: changed.filter((r) => r.kind === "+").length, del: changed.filter((r) => r.kind === "-").length });
     for (const row of changed) rows.push(row);
   }
+  if (text.length >= 4 * LIMIT) rows.unshift({ kind: "m", text: "Too many changes to show: the end is missing here." });
   return rows;
 }
 
@@ -230,7 +231,7 @@ export default class Viewer extends View {
   async repository({ path, on, rev, branch, card }, mode) {
     if (branch && mode === "diff" && card?.worktree) path = card.worktree;
     const git = async (args, ok = [0]) => {
-      const r = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "core.quotePath=false", ...args], { cwd: path, on });
+      const r = await exec("git", ["--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "core.quotePath=false", ...args], { cwd: path, on });
       if (!ok.includes(r.code)) throw new Error(r.stderr.trim());
       return r.stdout;
     };
@@ -244,9 +245,12 @@ export default class Viewer extends View {
       const from = (head && head !== `origin/${branch}` ? head : null) ?? refs.find((r) => !r.startsWith("origin") && r !== branch);
       if (!from) throw new Error("There is no main branch to compare with.");
       const sha = (await git(["rev-parse", "--verify", `refs/heads/${branch}^{commit}`])).trim();
-      const text = await git(["diff", ...plain, `${from}...${sha}`]);
-      if (card) this.reviewed[`${card.root} ${card.id}`] = { branch, sha };
-      return text;
+      const base = from === head ? `refs/remotes/${from}` : `refs/heads/${from}`, text = await git(["diff", ...plain, `${base}...${sha}`]);
+      const log = await git(["log", "--no-color", "--format=%h %an: %B", `${base}..${sha}`]), count = (await git(["rev-list", "--count", `${base}..${sha}`])).trim(), at = (await git(["show", "-s", "--format=%ct", sha])).trim();
+      // Only a page that shows everything counts as reviewed.
+      if (card && text.length < 4 * LIMIT - log.length - 200) this.reviewed[`${card.root} ${card.id}`] = { branch, sha };
+      else if (card) delete this.reviewed[`${card.root} ${card.id}`];
+      return `\x01${sha}\x01${count} commit${count === "1" ? "" : "s"}\x01${at}\x01${log.replaceAll("\x01", "").replace(/\n{2,}/g, "\n")}\x01${text}`;
     }
     const hasHead = (await exec("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: path, on })).code === 0;
     const parts = [await git(["diff", ...(hasHead ? ["HEAD"] : ["--cached"]), ...plain])];

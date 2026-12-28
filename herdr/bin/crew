@@ -34,7 +34,7 @@ def config():
 
 def sh(*cmd, cwd=None, check=False, timeout=60, stdin=subprocess.DEVNULL):
     if cmd[0] == "git":  # a repository's own config must not start programs just because it is looked at
-        cmd = ("git", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", *cmd[1:])
+        cmd = ("git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", *cmd[1:])
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=stdin)
     if check and r.returncode:
         sys.exit(f"crew: {' '.join(cmd[:3])}: {(r.stderr or r.stdout).strip()}")
