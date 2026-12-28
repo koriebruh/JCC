@@ -89,7 +89,7 @@ export function bar(view, t, want, mode) {
     const c = want.card, at = ["--cwd", c.root];
     view.enter = null;
     row.push(button(view, t, "back", "send", c.worker ? `Send to ${c.worker}` : "Send back", (cx) => { if (text()) view.act(cx, "back", ["tell", ...at, c.id, "--", text()], clear); }, "strong"));
-    if (c.worktree) row.push(button(view, t, "pr", "pull-request", "Open pull request", (cx) => view.act(cx, "pr", ["sync", "pr", "--cwd", c.worktree])));
+    if (c.worktree) row.push(button(view, t, "pr", "pull-request", "Open pull request", (cx) => view.act(cx, "pr", ["sync", "pr", ...at, "--card", c.id])));
     row.push(ask("finish", "passed", "Accept and close", (cx) => view.act(cx, "finish", ["finish", ...at, c.id])));
   } else return [];
   return [v_flex().flex_none().p(12).gap(9).border_t(1).border_color("#ffffff1a").bg("#ffffff0a")

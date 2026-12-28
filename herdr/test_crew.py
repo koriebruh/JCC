@@ -42,11 +42,19 @@ r=crew('sync','push','--cwd',str(repo)); assert r.stdout.strip()=='Pushed',r
 run('git','switch','-qc','feat'); r=crew('sync','pr','--cwd',str(repo)); assert r.stdout.strip().endswith('/9'),r
 # a worktree the board lies about is kept
 evil=T/'evil'; run('git','worktree','add','-q',str(evil),'-b','z'); d=json.loads(bf.read_text()); d['cards'][0]|={'worktree':str(evil),'repo':str(repo),'branch':'z'}; bf.write_text(json.dumps(d))
+assert 'not one crew made' in crew('sync','pr','--cwd',str(repo),'--card','C1').stderr
+assert 'only the user' in crew('sync','push','--cwd',str(repo),role='worker').stderr
 assert 'not one crew made' in crew('finish','C1').stdout and evil.exists()
 good=T/'.herdr/worktrees/repo/ok'; run('git','worktree','add','-q',str(good),'-b','ok'); d=json.loads(bf.read_text()); d['cards'][1]|={'worktree':str(good),'repo':str(repo),'branch':'ok'}; bf.write_text(json.dumps(d))
 r=crew('finish','C2'); assert not good.exists(),r
 run('git','config','filter.x.clean','touch /tmp/pwn'); assert json.loads(crew('repos','--cwd',str(T)).stdout)==[] or all(x['name']!='repo' for x in json.loads(crew('repos','--cwd',str(T)).stdout))
 g=lambda inp: subprocess.run(['python3',CREW,'guard'],input=json.dumps(inp),text=True,capture_output=True,env=os.environ|{'CREW_EXPECT':'{"tool":"m","input":{"a":1}}'}).returncode
 assert g({"tool_name":"m","tool_input":{"a":1}})==0 and g({"tool_name":"m","tool_input":{"a":2}})==2
+for r in ('leader','worker'):
+    for c in (['act','merge',u,'--sha',sha],['act','comment',u,'--text=x'],['tell','leader','x'],['thread','C1234567','1.2','--reply=x']): assert 'only the user' in crew(*c,role=r).stderr,c
 assert crew('ask','x').returncode
+# the same setting hidden in the worktree's own config is seen too
+run('git','config','--unset','filter.x.clean'); names=lambda: [x['name'] for x in json.loads(crew('repos','--cwd',str(T)).stdout)]
+assert 'repo' in names()
+run('git','config','extensions.worktreeConfig','true'); run('git','config','--worktree','filter.x.clean','false'); assert 'repo' not in names()
 shutil.rmtree(T); print('ok')

@@ -209,9 +209,14 @@ export default class Viewer extends View {
   act(cx, id, args, then) {
     if (this.doing) return;
     this.doing = id;
+    const place = this.place, name = this.target()?.name ?? "Crew", remote = Boolean(this.target()?.url);
     cx.notify();
     cx.spawn(async (cx) => {
-      try { const said = await hub().crew(args, 180000); notify({ title: this.target()?.name ?? "Crew", body: said.slice(0, 200), level: "success" }); then?.(cx, said); if (this.target()?.url) hub().prs(); }
+      try { const said = await hub().crew(args, 180000); notify({ title: name, body: id === "thread" ? "Thread loaded" : said.slice(0, 200), level: "success" });
+        // The user may have opened another page meanwhile: leave that one alone, and drop the sent draft of this one.
+        if (this.place === place) then?.(cx, said); else if (!["thread", "pr", "finish"].includes(id)) delete this.drafts[place];
+        if (remote) hub().prs();
+      }
       catch (e) { notify({ title: "It did not work", body: String(e.message ?? e), level: "warning" }); }
       this.doing = null;
       cx.notify();
@@ -309,9 +314,9 @@ export default class Viewer extends View {
   // A fenced block of a Markdown file.
   block(t, { code, lang }, id) {
     const colors = colorsOf(t), kind = lang ? kindOf(`x.${NAMES[lang] ?? lang}`) : null, inside = insideComment(code, kind);
-    return div().id(id).h(code.length * 21 + 22).flex_none().my(8).rounded(10).bg("#0000003d").border(1).border_color("#ffffff1f").overflow_x_scrollbar()
+    return div().h(code.length * 21 + 24).flex_none().my(8).child(div().id(id).size_full().rounded(10).bg("#0000003d").border(1).border_color("#ffffff1f").overflow_x_scrollbar()
       .child(v_flex().px(14).py(10).font_family(settings().font_family ?? "monospace").text_size(13.5)
-        .children(code.map((line, i) => h_flex().h(21).flex_none().children((inside[i] ? [[line, "comment"]] : tokens(line || " ", kind)).map(([text, role]) => div().flex_none().whitespace_nowrap().when(Boolean(role), (e) => e.text_color(colors[role])).child(text))))));
+        .children(code.map((line, i) => h_flex().h(21).flex_none().children((inside[i] ? [[line, "comment"]] : tokens(line || " ", kind)).map(([text, role]) => div().flex_none().whitespace_nowrap().when(Boolean(role), (e) => e.text_color(colors[role])).child(text)))))));
   }
 
   // Before and after side by side, for every kind of diff.
@@ -377,7 +382,14 @@ export default class Viewer extends View {
     this.findTab(cx);
     const t = theme(), want = this.target();
     if (!want) return div().p(16).text_color(t.dim).child("No file");
-    const mode = this.mode(want), key = keyOf(want, mode), id = `view-${key}`;
+    const mode = this.mode(want), key = keyOf(want, mode), id = `view-${key}`, place = `${want.path}|${want.branch ?? ""}|${want.card?.id ?? ""}`;
+    // One tab shows many pages in turn: a draft, a thread or a half confirmed click stays with its own page.
+    if (place !== this.place) {
+      this.drafts ??= {};
+      if (this.place) this.drafts[this.place] = this.words.value();
+      this.place = place; this.threaded = false; this.sure = null; this.about = null;
+      this.words.set_value(this.drafts[place] ?? "");
+    }
     if (key !== this.key) this.load(cx);
     const ready = key === this.key;
     const note = (text) => div().flex_1().flex().items_center().justify_center().text_size(13).text_color(t.dim).child(text);

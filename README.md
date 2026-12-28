@@ -18,7 +18,7 @@ git clone https://github.com/koriebruh/JCC.git ~/JCC && cd ~/JCC
 Butuh `git` dan Node.js ≥ 22. `uv`, `gh`, dan Claude Code dipasang otomatis kalau belum ada.
 Habis install: `gh auth login`, restart Claude Code, aktifin remote debugging Chrome buat browser-harness.
 
-Update: `cd ~/JCC && git pull`, terus restart Claude Code (atau `/reload-plugins`). Plugin `jcc` dibaca langsung dari folder ini, jadi gak perlu install ulang. Khusus Herdr, jalanin juga `./install.sh herdr` biar perubahan disalin ke aplikasinya.
+Update: `cd ~/JCC && git pull`, terus restart Claude Code (atau `/reload-plugins`). Plugin `jcc` dibaca langsung dari folder ini, jadi gak perlu install ulang. Khusus Herdr dan aturan `CLAUDE.md`, jalanin juga `./install.sh herdr claude-md` biar perubahannya disalin.
 
 ## Command
 
@@ -126,7 +126,7 @@ Yang bisa dikontrol dari header, tanpa buka browser:
 - **Inbox → For you**: keputusan, PR yang nunggu review, PR sendiri yang gagal CI atau siap merge, dan pesan Slack baru. Klik PR, issue, atau pesan buat baca dan nindak di dalam aplikasi (komentar, approve, minta perubahan, merge, balas Slack).
 - **Git**: branch sekarang (pull, push, buka PR), PR dan issue repo, worktree kalau memang ada. Ikon slider di atas buat sembunyiin bagian yang gak perlu.
 
-Mode izin: `permission_mode` di `~/.config/crew/config.json`. Isi `"bypassPermissions"` kalau gak mau ditanya-tanya. Artinya agent jalan tanpa penjaga (Codex juga tanpa sandbox), jadi cuma buat komputer dan repo yang kamu percaya. Di Claude, perintah yang gak bisa dibatalin (force push, merge PR, `terraform destroy`, hapus repo, dan sejenisnya) tetap nanya dulu.
+Mode izin: `permission_mode` di `~/.config/crew/config.json`. Isi `"bypassPermissions"` kalau gak mau ditanya-tanya. Artinya agent jalan tanpa penjaga (Codex juga tanpa sandbox), jadi cuma buat komputer dan repo yang kamu percaya. Khusus Claude, perintah yang susah dibatalin (force push, merge PR, `terraform destroy`, hapus repo, dan sejenisnya) masih ditanyain, tapi itu jaring buat salah langkah, bukan tembok: perintah yang ditulis dengan cara lain bisa lolos, dan Codex gak punya jaring ini. Yang bener-bener gak boleh kejadian, kunci di GitHub (branch protection) dan di hak akses cloud.
 
 | Isi | Buat apa |
 |---|---|

@@ -287,7 +287,7 @@ export default class Crew extends View {
         .hover((s) => s.bg("#ffffff24")).tooltip(off ? "Hidden, click to show" : "Shown, click to hide").on_click((_e, cx) => { if (off) delete this.kept.hidden[id]; else this.kept.hidden[id] = true; this.keep(); cx.notify(); })
         .child(icon(off ? "close" : face, 12)).child(label);
     };
-    return h_flex().flex_wrap().gap(5).px(12).pt(10).pb(2).flex_none().children([["prs", "Pull requests", "pull-request"], ["issues", "Issues", "issue"], ["worktrees", "Worktrees", "worktree"], ["branches", "Branches", "branch"], ["gone", "Deleted on remote", "close"], ["clean", "Repos without changes", "repo"]].map(chip));
+    return h_flex().flex_wrap().gap(5).px(12).pt(10).pb(2).flex_none().children([["prs", "Pull requests", "pull-request"], ["issues", "Issues", "issue"], ["worktrees", "Worktrees", "worktree"], ["branches", "Branches", "branch"], ["gone", "Deleted on remote", "stale"], ["clean", "Repos without changes", "repo"]].map(chip));
   }
 
   // The branch checked out now, with what can be done about it.

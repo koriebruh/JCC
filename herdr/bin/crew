@@ -220,7 +220,7 @@ def app(command, **args):
 
 
 # Without permission prompts, these still ask, in every spelling Claude Code recognises. It is a net for slips, not a wall.
-ASK = ["git push --force*", "git push -f*", "git push * --force*", "git push * -f*", "gh repo delete*", "gh pr merge*", "terraform destroy*", "terraform apply*", "kubectl delete*", "helm uninstall*",
+ASK = ["git push --force*", "git push -f*", "git push * --force*", "git push * -f*", "crew act *", "crew tell *", "crew thread * --reply*", "crew sync p*", "env -u CREW_ROLE*", "gh repo delete*", "gh pr merge*", "terraform destroy*", "terraform apply*", "kubectl delete*", "helm uninstall*",
        "docker volume rm*", "docker compose down -v*", "docker system prune*", "dropdb*", "aws * delete-*", "gcloud * delete*", "vercel --prod*", "vercel deploy --prod*", "npm publish*"]
 
 
@@ -267,6 +267,16 @@ def worktree_dir(root, branch):
     with contextlib.suppress(Exception):
         base = json.loads((Path.home() / ".config/herdr-app/settings.json").read_text())["worktrees"]["directory"]
     return Path(base).expanduser() / root.name / branch.replace("/", "-")
+
+
+def own_worktree(c):
+    """The card's worktree, or None when it is not one crew made. Workers can write the board, so its paths are checked."""
+    if not c.get("worktree") or not c.get("repo") or not c.get("branch"):
+        return None
+    where, repo = Path(c["worktree"]).resolve(), Path(c["repo"])
+    if not where.is_dir() or not repo.is_dir() or where != worktree_dir(project(repo)[0], c["branch"]).resolve():
+        return None
+    return where if common_dir(where) and common_dir(where) == common_dir(repo) else None
 
 
 def cmd_spawn(a):
@@ -409,8 +419,15 @@ def cmd_answer(a):
     print(f"{c['id']} answered")
 
 
+def by_hand():
+    """These act in the user's name. The window runs them without a role; an agent has one and is refused."""
+    if ROLE:
+        sys.exit("crew: only the user does this, in the window. Ask with `crew decide`.")
+
+
 def cmd_tell(a):
     """From the window: the user's words to the leader ("leader"), or to the worker of a card."""
+    by_hand()
     root, d = current(a.cwd)
     if a.to == "leader":
         if not tell_leader(d, a.text):
@@ -469,12 +486,11 @@ def cmd_finish(a):
             sh("hc", "kill", t["address"])
     if c.get("worktree") and Path(c["worktree"]).exists() and not shared:
         # No --force: git refuses when there are uncommitted changes.
-        # Workers can write the board, so its paths are checked: only a worktree crew itself could have made.
-        where, repo = Path(c["worktree"]).resolve(), Path(c["repo"])
-        if where != worktree_dir(project(repo)[0], c.get("branch") or "").resolve() or common_dir(where) != common_dir(repo):
-            print(f"worktree kept: {where} is not one crew made")
+        where = own_worktree(c)
+        if not where:
+            print(f"worktree kept: {c['worktree']} is not one crew made")
         else:
-            r = sh("git", "worktree", "remove", str(where), cwd=repo)
+            r = sh("git", "worktree", "remove", str(where), cwd=c["repo"])
             if r.returncode:
                 print(f"worktree kept: {r.stderr.strip()}")
     with board(root, d) as b:
@@ -633,10 +649,11 @@ def cmd_repos(a):
     git = ("git", "--no-optional-locks")
     def look(path):
         # Nobody asked for this repository by name: leave it alone when its own config sets programs that `status` would run.
-        if sh("git", "config", "--local", "--includes", "--get-regexp", r"^filter\..*\.(clean|process)$", cwd=path).returncode == 0:
+        own = sh("git", "config", "--includes", "--show-scope", "--get-regexp", r"^filter\..*\.(clean|process)$", cwd=path)
+        if any(l.split("\t")[0] in ("local", "worktree") for l in own.stdout.splitlines()):
             return None
         try:
-            r = sh(*git, "status", "--porcelain=v1", "-b", "-z", "--no-renames", "--untracked-files=normal", cwd=path, timeout=20)
+            r = sh(*git, "status", "--ignore-submodules=dirty", "--porcelain=v1", "-b", "-z", "--no-renames", "--untracked-files=normal", cwd=path, timeout=20)
         except subprocess.TimeoutExpired:
             return None
         if r.returncode:
@@ -646,7 +663,7 @@ def cmd_repos(a):
         num = lambda w: int(m[1]) if (m := re.search(rf"\[.*{w} (\d+)", head)) else 0
         stats = {}
         if any(not e.startswith("??") for e in entries):
-            for line in sh(*git, "diff", "HEAD", "--numstat", "-z", "--no-renames", cwd=path).stdout.split("\0"):
+            for line in sh(*git, "diff", "HEAD", "--ignore-submodules=dirty", "--no-ext-diff", "--no-textconv", "--numstat", "-z", "--no-renames", cwd=path).stdout.split("\0"):
                 add, _, rest = line.partition("\t")
                 dele, _, name = rest.partition("\t")
                 stats[name] = (int(add) if add.isdigit() else 0, int(dele) if dele.isdigit() else 0)
@@ -776,6 +793,7 @@ def cmd_show(a):
 
 def cmd_act(a):
     """What the user pressed in the window on a pull request or issue."""
+    by_hand()
     kind = github_item(a.url)
     text = ["--body", a.text] if a.text else []
     if a.what in ("comment", "changes") and not text:
@@ -798,6 +816,11 @@ def cmd_act(a):
 
 def cmd_sync(a):
     """Fetch, pull, push, or open a pull request for the branch checked out in this folder."""
+    if a.what in ("push", "pr"):
+        by_hand()
+    if a.card:
+        root, d = current(a.cwd)
+        a.cwd = own_worktree(card(read_board(root, d), a.card)) or sys.exit(f"crew: the worktree of {a.card} is not one crew made")
     git = lambda *x: sh("git", *x, cwd=a.cwd, timeout=170)
     if a.what == "fetch":
         r = git("fetch", "--all", "--prune")
@@ -1135,6 +1158,8 @@ def answer_from(lines):
 
 def cmd_thread(a):
     """A Slack message with its thread as text; --reply posts the user's own words there first."""
+    if a.reply:
+        by_hand()
     if not re.fullmatch(r"\w{6,}", a.channel) or not re.fullmatch(r"\d+\.\d+", a.ts):
         sys.exit("crew: bad message")
     if a.reply:
@@ -1244,7 +1269,7 @@ def main():
     cmd("repo", cmd_repo, (["--cwd"], {"required": True}))
     cmd("show", cmd_show, (["url"], {}), (["--diff"], {"action": "store_true"}))
     cmd("act", cmd_act, (["what"], {"choices": ["comment", "approve", "changes", "merge", "ready", "close"]}), (["url"], {}), (["--text"], {}), (["--sha"], {}), (["--how"], {"choices": ["squash", "merge", "rebase"], "default": "squash"}))
-    cmd("sync", cmd_sync, (["what"], {"choices": ["fetch", "pull", "push", "pr"]}), (["--cwd"], {"required": True}))
+    cmd("sync", cmd_sync, (["what"], {"choices": ["fetch", "pull", "push", "pr"]}), (["--cwd"], {"required": True}), (["--card"], {}))
     cmd("thread", cmd_thread, (["channel"], {}), (["ts"], {}), (["--reply"], {}))
     cmd("decide", cmd_decide, (["question"], {}), (["--card"], {}), (["--option"], {"action": "append"}), (["--recommend"], {}), cwd)
     cmd("answer", cmd_answer, (["id"], {}), (["text"], {}), cwd)
