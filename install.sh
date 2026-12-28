@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JCC — one-shot Claude Code setup (plugins, skills, CLI tools, MCP, global CLAUDE.md).
+# JCC: Herdr with a leader and workers, plus the Claude Code setup behind it (plugins, skills, CLI tools, MCP, global CLAUDE.md).
 # Idempotent: re-run any time to install missing pieces or update.
 #
 #   ./install.sh                  # everything
@@ -335,4 +335,4 @@ done
 if [ ${#FAILED[@]} -gt 0 ]; then
   log "done with ${#FAILED[@]} failure(s):"; printf '  - %s\n' "${FAILED[@]}"; exit 1
 fi
-log "done. Restart Claude Code. Next: gh auth login, open Chrome for browser-harness."
+log "done. Next: gh auth login, then open Herdr and press Ctrl+Shift+T for a leader. Restart sessions that were already open."
