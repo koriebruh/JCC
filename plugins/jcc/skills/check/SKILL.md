@@ -1,6 +1,6 @@
 ---
 name: check
-description: Step 4 of JCC — the final gate before a PR. Reuses or runs automated gates, checks plan conformance, runs lane-sized code review, secret/dependency/container/SAST scans, local attack testing incl. API fuzzing, schema/migration audit, resilience and observability checks, and e2e/browser QA; writes a severity-ranked report and pushes. Use on "final check", "review & QA", "audit sebelum PR", "security check", or after /jcc:build.
+description: Step 4 of JCC — the final gate before a PR. Reuses or runs automated gates, checks plan conformance, runs lane-sized code review, secret/dependency/container/SAST scans, local attack testing incl. API fuzzing, schema/migration audit, resilience and observability checks, and e2e/browser QA; writes a severity-ranked report and pushes. Use on /jcc:check, "audit sebelum PR", or after /jcc:build. Not for small direct changes; run their tests instead.
 argument-hint: "<ticket-id>"
 ---
 

@@ -38,10 +38,11 @@ any ─> BLOCKED (reason + question in the feature file) ─> back to the previo
 ### Lanes (size is decided in plan/fix and written in the feature header)
 | Lane | Signals | Plan | Approval | Check |
 |---|---|---|---|---|
-| **S** | ≤ ~50 changed lines, 1–2 files, no API/schema/security/money change | Summary, AC, edge cases → tests, tasks | one-line confirm | §1 gates + §3 one reviewer + `/code-review` + `/security-review` |
+| **S** | one module, clear outcome, no API contract/schema/security/money change | none: direct route | none | relevant tests + lint |
 | **M** | one module; new endpoint, migration, or job | full template | explicit approve | full |
 | **L** | a *new* money flow, auth-model change, several modules/repos, new infra, irreversible data change | full + ADRs + critique agents | explicit approve | full |
 | **HOTFIX** | SEV1 in production (from /jcc:fix) | Bug section + tasks | explicit approve | gates + `/security-review` + gitleaks on the diff |
+**Direct route (S):** read the code, change it, add or adjust a test when logic changes, run the relevant tests, report in a few lines. No feature file, no approval round, no STATUS.md, no review agents. Unsure between S and M with no risk signal: take S. It grows into M/L: stop and tell the user.
 Changes inside an existing money/auth/PII flow are at least M and get `ecc:security-reviewer` in check (HOTFIX excepted, with a follow-up M ticket).
 
 ### Asking the user
@@ -64,7 +65,7 @@ Changes inside an existing money/auth/PII flow are at least M and get `ecc:secur
 - Agent-tool runtime state must never be committed: make sure `.claude-flow/`, `.swarm/`, `*.rvf`, `*.rvf.*`, `ruvector.db`, `.gitnexus/`, `node_modules/` (ruflo may create one) are in `.gitignore` (own repo) or `.git/info/exclude` (team repo).
 
 ### Approval gates (user's explicit OK)
-Plan approval (all lanes; S = one-line confirm) · merge · every production deploy (if CI deploys on merge, the merge OK *is* the deploy OK — say so) · destructive or production data operations · force-push · posting to external systems (Jira, Slack) · running tools that write into a shared repo (e.g. `gitnexus analyze`). Security/attack testing only against local or explicitly authorized environments.
+Plan approval (M, L, HOTFIX; S has no plan) · merge · every production deploy (if CI deploys on merge, the merge OK *is* the deploy OK — say so) · destructive or production data operations · force-push · posting to external systems (Jira, Slack) · running tools that write into a shared repo (e.g. `gitnexus analyze`). Security/attack testing only against local or explicitly authorized environments.
 
 ### Context hygiene & hand-off
 - Heavy reading (exploration, research, reviews) goes to subagents; keep conclusions only. A skill loads whole — read references on demand, not all at once.

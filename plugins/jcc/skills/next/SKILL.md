@@ -1,6 +1,6 @@
 ---
 name: next
-description: Entry point and router of the JCC pipeline. Builds the status board from feature files, branches and PRs, then runs the right step — or routes a new request (app idea, feature, ticket, bug) to /jcc:kickoff, scan, plan, fix, build, check or ship. Use when resuming work ("lanjut", "continue", "next", "what's next"), when unsure which step applies, or as the default way to hand any coding request to the pipeline.
+description: Entry point and router of the JCC pipeline. Builds the status board from feature files, branches and PRs, then runs the right step — or routes a new request (app idea, feature, ticket, bug) to /jcc:kickoff, scan, plan, fix, build, check or ship. Use when resuming work ("lanjut", "continue", "next", "what's next") in a project that already uses the pipeline (docs/features/ exists), or on /jcc:next. Not the default for ordinary coding requests; do those directly.
 argument-hint: "[request text | ticket-id]"
 ---
 
@@ -21,8 +21,9 @@ Write the board to `<dir>/STATUS.md` (template `templates/STATUS.md`; make sure 
 |---|---|
 | request = new app/product and no application code | `/jcc:kickoff` |
 | code exists that the pipeline didn't create (no PROJECT-MAP.md and no kickoff ARCHITECTURE.md), or > 50 commits since the last scan, or the request touches an area neither covers | `/jcc:scan`, then continue routing |
-| request = bug, error, crash, regression, incident | `/jcc:fix` |
-| request = feature, change, ticket id, refactor | `/jcc:plan` |
+| request is small and clear (lane S), feature or bug | no step: do it directly (standards, "Direct route") |
+| request = production incident, or a bug whose cause is unknown or touches money/auth/data | `/jcc:fix` |
+| request = lane M/L feature, change, ticket or refactor | `/jcc:plan` |
 | current branch's feature is `PLANNED` | `/jcc:plan <ID>` (resume at approval) |
 | `APPROVED` or `IN_PROGRESS` | `/jcc:build <ID>` |
 | `IN_REVIEW` | `/jcc:check <ID>` |

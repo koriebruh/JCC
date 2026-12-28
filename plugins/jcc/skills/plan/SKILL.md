@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Step 2 of JCC. Turns one feature request or ticket (Jira, Linear, text) into an approved implementation plan — acceptance criteria, impact analysis, contracts with timeout/retry/idempotency, data migrations, edge cases mapped to tests, rollout, small ordered tasks and a branch. Use on "plan feature", "feat-plan", a ticket id like PAY-123, or before any non-trivial change.
+description: Step 2 of JCC. Turns one feature request or ticket (Jira, Linear, text) into an approved implementation plan — acceptance criteria, impact analysis, contracts with timeout/retry/idempotency, data migrations, edge cases mapped to tests, rollout, small ordered tasks and a branch. Use ONLY when the user asks for a plan ("plan feature", "feat-plan", /jcc:plan) or the change is risky: money, auth, PII, data migration, public API contract, several modules/repos. Not for small fixes, UI tweaks, config, scripts or one-module changes; do those directly.
 argument-hint: "<ticket-id | feature description>"
 ---
 
@@ -16,7 +16,7 @@ Load `jcc:standards`; read PROJECT-MAP.md, STANDARDS.md, ARCHITECTURE.md if pres
 - Business ambiguity → ask. If design depends on the answer: status `BLOCKED`, stop.
 
 ## 2. Lane
-S / M / L per the standards lanes table. **S:** fill Summary, AC, Edge cases → tests, Tasks; skip 3–4 and 9's agents.
+S / M / L per the standards lanes table. **S:** stop planning — no feature file, no approval. Do the change directly (standards, "Direct route"). Only if the user explicitly asked for a plan: Summary, AC, Edge cases → tests, Tasks; skip 3–4 and 9's agents.
 
 ## 3. Context & impact
 - GitNexus (after the once-per-session `gitnexus status`): `query` (domain concept), `context` (symbols you'll touch), `impact` (blast radius); for *changed* routes/responses also `api_impact` and `shape_check`. Cross-repo consumers count.
@@ -45,6 +45,6 @@ Definition of ready: AC testable and mapped · no open business question · cont
 Self-critique with `references/decision-making.md` §5 (likely incident, money/data duplication, 10× load, dependency outage, what to remove). Lane L: also `jcc:decide` Mode B on the plan, plus `ecc:security-reviewer` ⧉; apply findings.
 
 ## Output & gate
-Write `<dir>/features/<ID>-<slug>.md` (`templates/FEATURE.md`), status `PLANNED`. Present AC, decisions, risks, questions, tasks. Ask **Approve / Change / Split** (S: one-line confirm).
+Write `<dir>/features/<ID>-<slug>.md` (`templates/FEATURE.md`), status `PLANNED`. Present AC, decisions, risks, questions, tasks. Ask **Approve / Change / Split**.
 On approval: `git fetch`, `git switch -c <branch> origin/<base>`, set status `APPROVED`, commit `docs(<ID>): plan`. Offer to post the plan summary to the ticket (only with OK).
 Hand-off: `Next: /jcc:build <ID>`.

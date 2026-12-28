@@ -3,16 +3,23 @@
 Pick the tool by job. Prefer the skill when one exists — it carries the usage details.
 
 ## Delivery pipeline (`jcc` plugin)
-For coding work in a project, follow the JCC pipeline. When unsure which step applies, use `/jcc:next`.
+**Default: just do the work.** Small or clear requests (bug with a known cause, UI tweak, copy, config, script, refactor in one module, a question) need no `/jcc:*` step, no plan file, no approval round, and no brainstorming/planning skill from other plugins either. Read the code, change it, run the relevant tests, report.
+
+Use the JCC pipeline only when:
+- the user types `/jcc:*` or asks for a plan, or
+- it is a new project/app from scratch (`/jcc:kickoff`), or
+- the change is risky: money, auth, PII, a data migration, a public API contract, or several modules/repos. Then say so in one line and use `/jcc:plan`.
+
+In doubt, take the direct route. If the work turns out bigger than it looked, stop and say so.
 ```
 /jcc:kickoff (new project) ─┐
 /jcc:scan (existing repo) ──┴─> /jcc:plan ─approve─> /jcc:build ─> /jcc:check ─> /jcc:ship
 /jcc:fix (bug) ──────────────────────────────────────────┘ (same build/check/ship)
 ```
-- Every step loads `jcc:standards`; a project's `docs/STANDARDS.md` overrides it.
+- Inside the pipeline, every step loads `jcc:standards`; a project's `docs/STANDARDS.md` overrides it.
 - Pipeline state lives in `docs/STATUS.md` + `docs/features/` — resume any time with `/jcc:next`.
 - Never invent business rules — ask the user, with a recommendation.
-- The user's explicit OK is required for plan approval, merge, production deploy and destructive data operations.
+- The user's explicit OK is always required for merge, production deploy and destructive data operations.
 
 ## Code understanding
 - **GitNexus** — deep dive into the *current* repo: call chains, impact of a change, debugging. First time in a repo run `gitnexus analyze`, then use the `gitnexus` MCP tools / its skills.

@@ -22,12 +22,12 @@ Update: `cd ~/JCC && git pull`, terus restart Claude Code (atau `/reload-plugins
 
 | Command | Kapan dipakai | Hasilnya |
 |---|---|---|
-| `/jcc:next [request]` | **Default.** Bingung step berikutnya, mau lanjut kerjaan, atau punya request baru | Baca status, terus jalanin step yang pas |
+| `/jcc:next [request]` | Lanjut kerjaan yang udah masuk pipeline. Kerjaan kecil gak perlu ini, langsung suruh aja | Baca status, terus jalanin step yang pas |
 | `/jcc:kickoff <ide>` | Project baru dari nol | PROJECT, ARCHITECTURE, STANDARDS, ROADMAP, STATUS, ADR, draft OpenAPI |
 | `/jcc:scan` | Masuk repo yang belum dikenal, atau map-nya udah basi | `docs/PROJECT-MAP.md` (cara run yang udah dites, konvensi, gap) |
-| `/jcc:plan <ticket/fitur>` | Mau bikin fitur atau perubahan | `docs/features/<ID>-<slug>.md` → kamu approve |
+| `/jcc:plan <ticket/fitur>` | Fitur besar atau berisiko (uang, auth, PII, migrasi data, kontrak API, lintas modul) | `docs/features/<ID>-<slug>.md` → kamu approve |
 | `/jcc:build <ID>` | Plan udah di-approve | Kode ditulis TDD, commit kecil-kecil, semua gate hijau |
-| `/jcc:fix <bug>` | Bug, error, regresi, incident | Test yang reproduce bug → fix di root cause → lanjut check/ship |
+| `/jcc:fix <bug>` | Incident, atau bug yang nyentuh uang/auth/data. Bug biasa langsung dibenerin | Test yang reproduce bug → fix di root cause → lanjut check/ship |
 | `/jcc:check <ID>` | Habis build, sebelum PR | Review multi-agent, security + serangan lokal, QA e2e/browser, laporan |
 | `/jcc:ship <ID>` | Check udah lolos | PR → CI → merge (pakai OK kamu) → deploy → monitoring |
 | `/jcc:decide <pertanyaan>` | "X atau Y?", best practice, trade-off, review desain/plan | Analisis ala principal engineer: ≥ 3 opsi, angka, pre-mortem, rekomendasi, ADR |

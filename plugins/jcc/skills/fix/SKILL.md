@@ -1,6 +1,6 @@
 ---
 name: fix
-description: JCC bug-fix lane. Reproduces a bug with a failing test, finds the root cause (fixing it once where all callers route through), repairs data if needed, then hands to check and ship — with a fast HOTFIX lane for production incidents that mitigates first. Use on bug reports, errors, stack traces, failing behaviour, regressions, incidents, "kok error", "fix bug", or a bug ticket id.
+description: JCC bug-fix lane. Reproduces a bug with a failing test, finds the root cause (fixing it once where all callers route through), repairs data if needed, then hands to check and ship — with a fast HOTFIX lane for production incidents that mitigates first. Use on /jcc:fix, production incidents, or a bug that touches money/auth/data or spans several modules. Not for ordinary errors or small bugs; fix those directly.
 argument-hint: "<ticket-id | bug description | error text>"
 ---
 

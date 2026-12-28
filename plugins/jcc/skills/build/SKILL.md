@@ -1,6 +1,6 @@
 ---
 name: build
-description: Step 3 of JCC. Implements an approved feature plan task by task with TDD, clean code, crash-proof edge-case tests, observability, and Docker Compose infra with resource limits — small conventional commits on the feature branch. Use on "implement", "build", "kerjakan plan", "lanjut coding" after /jcc:plan was approved.
+description: Step 3 of JCC. Implements an approved feature plan task by task with TDD, clean code, crash-proof edge-case tests, observability, and Docker Compose infra with resource limits — small conventional commits on the feature branch. Use only when an approved JCC feature file exists (docs/features/<ID>, status APPROVED or IN_PROGRESS) or on /jcc:build.
 argument-hint: "<ticket-id>"
 ---
 
