@@ -46,9 +46,15 @@ assert 'not one crew made' in crew('sync','pr','--cwd',str(repo),'--card','C1').
 assert 'only the user' in crew('sync','push','--cwd',str(repo),role='worker').stderr
 assert 'not one crew made' in crew('finish','C1').stdout and evil.exists()
 good=T/'.herdr/worktrees/repo/ok'; run('git','worktree','add','-q',str(good),'-b','ok'); d=json.loads(bf.read_text()); d['cards'][1]|={'worktree':str(good),'repo':str(repo),'branch':'ok'}; bf.write_text(json.dumps(d))
-run('git','switch','-qc','other',cwd=good); assert 'which you reviewed' in crew('sync','pr','--cwd',str(repo),'--card','C2').stderr
-run('git','switch','-q','ok',cwd=good); r=crew('sync','pr','--cwd',str(repo),'--card','C2'); assert r.stdout.strip().endswith('/9'),r
-assert run('git','branch',cwd=origin).stdout.split().count('ok')==1 and 'other' not in run('git','branch',cwd=origin).stdout
+tip=run('git','rev-parse','HEAD',cwd=good).stdout.strip(); pr=lambda *m: crew('sync','pr','--cwd',str(repo),'--card','C2',*m); seen=('--branch','ok','--sha',tip)
+assert 'you reviewed' in pr().stderr
+run('git','switch','-qc','other',cwd=good); assert 'changed after' in pr(*seen).stderr
+d=json.loads(bf.read_text()); d['cards'][1]['branch']='other'; bf.write_text(json.dumps(d)); assert pr(*seen).returncode
+d['cards'][1]['branch']='ok'; bf.write_text(json.dumps(d)); run('git','switch','-q','ok',cwd=good)
+run('git','-c','user.name=t','-c','user.email=t@t','commit','-q','--allow-empty','-m','late',cwd=good); assert 'changed after' in pr(*seen).stderr
+assert 'ok' not in run('git','branch',cwd=origin).stdout.split()
+run('git','reset','-q','--hard',tip,cwd=good); r=pr(*seen); assert r.stdout.strip().endswith('/9'),r
+assert run('git','rev-parse','ok',cwd=origin).stdout.strip()==tip
 r=crew('finish','C2'); assert not good.exists(),r
 run('git','config','filter.x.clean','touch /tmp/pwn'); assert json.loads(crew('repos','--cwd',str(T)).stdout)==[] or all(x['name']!='repo' for x in json.loads(crew('repos','--cwd',str(T)).stdout))
 g=lambda inp: subprocess.run(['python3',CREW,'guard'],input=json.dumps(inp),text=True,capture_output=True,env=os.environ|{'CREW_EXPECT':'{"tool":"m","input":{"a":1}}'}).returncode

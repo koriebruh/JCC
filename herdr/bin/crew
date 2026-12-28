@@ -822,9 +822,13 @@ def cmd_sync(a):
         root, d = current(a.cwd)
         c = card(read_board(root, d), a.card)
         a.cwd = own_worktree(c) or sys.exit(f"crew: the worktree of {a.card} is not one crew made")
-        now = sh("git", "branch", "--show-current", cwd=a.cwd).stdout.strip()
-        if now != c["branch"]:  # the user reviewed the card's branch, so nothing else goes out
-            sys.exit(f"crew: the worktree of {a.card} is on {now or 'no branch'}, not on {c['branch']}, which you reviewed")
+        if a.what in ("push", "pr"):
+            # What goes out is what the page showed. The board and the worktree can change after that, so neither is asked.
+            if a.what == "push" or not a.branch or not re.fullmatch(r"[0-9a-f]{40}", a.sha or ""):
+                sys.exit("crew: a card's branch goes out with `sync pr --branch <name> --sha <the commit you reviewed>`")
+            tip = sh("git", "rev-parse", "--verify", "-q", f"refs/heads/{a.branch}^{{commit}}", cwd=a.cwd).stdout.strip()
+            if sh("git", "branch", "--show-current", cwd=a.cwd).stdout.strip() != a.branch or tip != a.sha:
+                sys.exit(f"crew: {a.branch} changed after you reviewed it. Refresh the page and look again.")
     git = lambda *x: sh("git", *x, cwd=a.cwd, timeout=170)
     if a.what == "fetch":
         r = git("fetch", "--all", "--prune")
@@ -835,10 +839,10 @@ def cmd_sync(a):
         r = git("push") if has else git("push", "-u", "origin", "HEAD")
     else:
         main = git("rev-parse", "--abbrev-ref", "origin/HEAD").stdout.strip().removeprefix("origin/")
-        now = git("branch", "--show-current").stdout.strip()
+        now = a.branch if a.card else git("branch", "--show-current").stdout.strip()
         if not now or now in (main, "main", "master"):
             sys.exit(f"{now or 'A detached checkout'} is not a branch to open a pull request from. Make a branch first.")
-        r = git("push", "-u", "origin", f"refs/heads/{now}:refs/heads/{now}")
+        r = git("push", "origin", f"{a.sha}:refs/heads/{now}") if a.card else git("push", "-u", "origin", f"refs/heads/{now}:refs/heads/{now}")
         if r.returncode == 0:
             r = sh("gh", "pr", "create", "--fill", "--head", now, cwd=a.cwd, timeout=90)
     if r.returncode:
@@ -1273,7 +1277,7 @@ def main():
     cmd("repo", cmd_repo, (["--cwd"], {"required": True}))
     cmd("show", cmd_show, (["url"], {}), (["--diff"], {"action": "store_true"}))
     cmd("act", cmd_act, (["what"], {"choices": ["comment", "approve", "changes", "merge", "ready", "close"]}), (["url"], {}), (["--text"], {}), (["--sha"], {}), (["--how"], {"choices": ["squash", "merge", "rebase"], "default": "squash"}))
-    cmd("sync", cmd_sync, (["what"], {"choices": ["fetch", "pull", "push", "pr"]}), (["--cwd"], {"required": True}), (["--card"], {}))
+    cmd("sync", cmd_sync, (["what"], {"choices": ["fetch", "pull", "push", "pr"]}), (["--cwd"], {"required": True}), (["--card"], {}), (["--branch"], {}), (["--sha"], {}))
     cmd("thread", cmd_thread, (["channel"], {}), (["ts"], {}), (["--reply"], {}))
     cmd("decide", cmd_decide, (["question"], {}), (["--card"], {}), (["--option"], {"action": "append"}), (["--recommend"], {}), cwd)
     cmd("answer", cmd_answer, (["id"], {}), (["text"], {}), cwd)

@@ -122,6 +122,7 @@ export default class Viewer extends View {
     this.words = InputState.new({ placeholder: "Write a comment…" });
     this.words.on("submit", (_e, cx) => this.enter?.(cx));
     this.seen = {};
+    this.reviewed = {}; // card -> the branch and commit its page showed
     if (checking()) return;
     // An agent may be editing this file: follow it while the tab is on screen.
     cx.timer.every(2500, (cx) => {
@@ -242,7 +243,10 @@ export default class Viewer extends View {
       const head = refs.some((r) => r.startsWith("origin")) ? (await git(["rev-parse", "--abbrev-ref", "origin/HEAD"])).trim() : null;
       const from = (head && head !== `origin/${branch}` ? head : null) ?? refs.find((r) => !r.startsWith("origin") && r !== branch);
       if (!from) throw new Error("There is no main branch to compare with.");
-      return git(["diff", ...plain, `${from}...refs/heads/${branch}`]);
+      const sha = (await git(["rev-parse", "--verify", `refs/heads/${branch}^{commit}`])).trim();
+      const text = await git(["diff", ...plain, `${from}...${sha}`]);
+      if (card) this.reviewed[`${card.root} ${card.id}`] = { branch, sha };
+      return text;
     }
     const hasHead = (await exec("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: path, on })).code === 0;
     const parts = [await git(["diff", ...(hasHead ? ["HEAD"] : ["--cached"]), ...plain])];

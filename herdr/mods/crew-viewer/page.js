@@ -86,10 +86,10 @@ export function bar(view, t, want, mode) {
     if (p.kind === "issue" && open) row.push(ask("close", "passed", "Close issue", act("close")));
     row.push(button(view, t, "give", "delegate", p.kind === "pr" ? "Let an agent review" : "Give to the leader", (cx) => leader(view, cx, `${p.kind === "pr" ? "Pull request" : "Issue"} ${want.url}\n${text() || (p.kind === "pr" ? "Have a worker review this for correctness, security and missing tests. Report to me; post nothing." : "Work on this issue.")}`, clear)));
   } else if (want.card && ["branch", "diff"].includes(mode)) {
-    const c = want.card, at = ["--cwd", c.root];
+    const c = want.card, at = ["--cwd", c.root], shown = view.reviewed[`${c.root} ${c.id}`];
     view.enter = null;
     row.push(button(view, t, "back", "send", c.worker ? `Send to ${c.worker}` : "Send back", (cx) => { if (text()) view.act(cx, "back", ["tell", ...at, c.id, "--", text()], clear); }, "strong"));
-    if (c.worktree) row.push(button(view, t, "pr", "pull-request", "Open pull request", (cx) => view.act(cx, "pr", ["sync", "pr", ...at, "--card", c.id])));
+    if (c.worktree && shown) row.push(button(view, t, "pr", "pull-request", "Open pull request", (cx) => view.act(cx, "pr", ["sync", "pr", ...at, "--card", c.id, "--branch", shown.branch, "--sha", shown.sha])));
     row.push(ask("finish", "passed", "Accept and close", (cx) => view.act(cx, "finish", ["finish", ...at, c.id])));
   } else return [];
   return [v_flex().flex_none().p(12).gap(9).border_t(1).border_color("#ffffff1a").bg("#ffffff0a")
