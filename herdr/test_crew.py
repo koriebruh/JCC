@@ -66,4 +66,30 @@ assert crew('ask','x').returncode
 run('git','config','--unset','filter.x.clean'); names=lambda: [x['name'] for x in json.loads(crew('repos','--cwd',str(T)).stdout)]
 assert 'repo' in names()
 run('git','config','extensions.worktreeConfig','true'); run('git','config','--worktree','filter.x.clean','false'); assert 'repo' not in names()
+# jira: every Atlassian connector's sites, each in its own format; a site with nothing open adds nothing, a connector that fails is skipped
+answers={'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources':[{"id":"home-id","url":"https://home.atlassian.net","scopes":["read:jira-work"]}],
+ 'mcp__plugin_atlassian_atlassian__getAccessibleAtlassianResources':{"data":{"resources":[{"cloudId":"work-id","url":"https://work.atlassian.net","products":[{"id":"jira"}]}]}},
+ 'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql':{"issues":{"nodes":[]}},
+ 'mcp__plugin_atlassian_atlassian__searchJiraIssuesUsingJql':{"data":{"issues":[{"key":"CST-49","fields":{"summary":"Retry","status":{"name":"Review","statusCategory":{"name":"In Progress"}},"assignee":{"displayName":"me"},"updated":"2026-12-28"}}]}}}
+(T/'answers.json').write_text(json.dumps(answers))
+(b/'claude').write_text(f'''#!/usr/bin/env python3
+import json,re,sys,os
+prompt=sys.argv[sys.argv.index('-p')+1]; answers=json.load(open('{T}/answers.json')); fail=os.environ.get('FAIL','')
+for n,(tool,args) in enumerate(re.findall(r'^\\d+\\. (\\S+) (.*)$',prompt,re.M)):
+    print(json.dumps({{"type":"assistant","message":{{"content":[{{"type":"tool_use","id":f"u{{n}}","name":tool,"input":json.loads(args)}}]}}}}))
+    ok=tool in answers and not (fail and fail in tool)
+    print(json.dumps({{"type":"user","message":{{"content":[{{"type":"tool_result","tool_use_id":f"u{{n}}","is_error":not ok,"content":json.dumps(answers.get(tool))}}]}}}}))
+print(json.dumps({{"type":"result","result":"ok"}}))
+'''); (b/'claude').chmod(0o755)
+j=crew('jira','--refresh'); assert j.returncode==0,j; d=json.loads(j.stdout)
+assert [(i['key'],i['url'],i['started'],i['mine']) for i in d['issues']]==[('CST-49','https://work.atlassian.net/browse/CST-49',True,True)],d
+j=crew('jira','--refresh',FAIL='plugin_atlassian'); assert j.returncode==0 and json.loads(j.stdout)['issues']==[],j
+# status line: one already there (named like ours) keeps showing, after ours saves the limits Herdr reads
+here=pathlib.Path(CREW).parent.parent; st=T/'settings.json'; st.write_text(json.dumps({"statusLine":{"type":"command","command":"echo other; cat >/dev/null # claude-statusline.sh","padding":1}}))
+home={**os.environ,'HOME':str(T)}; merge=lambda: run('python3',str(here/'merge.py'),str(T/'keys.json'),str(st),str(T/'nocodex'),env=home)
+r=merge(); assert r.returncode==0,r; sl=json.loads(st.read_text())['statusLine']
+assert str(here/'statusline.sh') in sl['command'] and sl['padding']==1,sl; assert 'echo other' in (T/'.config/crew/statusline-next').read_text()
+r=subprocess.run(['bash',str(here/'statusline.sh')],input='{"rate_limits":{"five_hour":{"used_percentage":40}}}',capture_output=True,text=True,env={**home,'HC_TERMINAL_ID':'t9'})
+assert r.stdout.strip()=='other',r; assert '"used_percentage":40' in (T/'.local/share/crew/status/t9.json').read_text()
+merge(); assert json.loads(st.read_text())['statusLine']==sl and 'echo other' in (T/'.config/crew/statusline-next').read_text()
 shutil.rmtree(T); print('ok')

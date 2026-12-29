@@ -5,6 +5,8 @@ import json, os, shutil, sys
 keys, claude, codex = sys.argv[1:]
 here = os.path.dirname(os.path.abspath(__file__))
 line = os.path.join(here, "statusline.sh")
+# A status line that was here before ours; statusline.sh runs it after saving what Herdr shows.
+before_line = os.path.expanduser("~/.config/crew/statusline-next")
 
 
 def edit(path, change):
@@ -35,11 +37,15 @@ def hooks(data):
 
 def settings(data):
     hooks(data)
-    now = json.dumps(data.get("statusLine", ""))
-    if "statusLine" not in data:
-        data["statusLine"] = {"type": "command", "command": f'bash "{line}"'}
-    elif "crew/status" not in now and "statusline.sh" not in now:
-        print("  ! you have your own status line; for context and limits in Herdr, add what herdr/statusline.sh does")
+    now = data.get("statusLine") or {}
+    if line in json.dumps(now) or "crew/status" in json.dumps(now):
+        return
+    if now.get("command"):
+        os.makedirs(os.path.dirname(before_line), exist_ok=True)
+        with open(before_line, "w") as f:
+            f.write(now["command"] + "\n")
+        print("  your status line still shows; it now runs after", line)
+    data["statusLine"] = {**now, "type": "command", "command": f'bash "{line}"'}
 
 
 crew_keys = json.load(open(os.path.join(here, "keys.json")))["layout:crew"]

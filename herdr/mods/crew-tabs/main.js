@@ -244,7 +244,9 @@ export default class Tabs extends View {
       ? Math.max(8, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 8;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "git", "inbox"];
+    // Herdr's welcome stores [] once its panel page is seen, even when skipped: treat that as unset.
+    const picked = shared("workspace.panels");
+    const enabled = [...(picked?.length ? picked : ["files", "changes"]), "git", "inbox"];
     this.syncPanel(space, panel, body, enabled);
     const go = (id) => {
       if (panel && !panel.hidden && body?.active === id) run("layout.hide", { id: "panel" });

@@ -55,7 +55,7 @@ Butuh `git`, `python3`, dan Node.js ≥ 22. `uv`, `gh`, dan Claude Code dipasang
    ./install.sh                  # install semua, aman di-run ulang
    ```
    Tampilan, font, dan layout **Crew** langsung kepake. Mau layout lain: Settings → Look.
-3. `gh auth login`, terus login konektor (Slack, Atlassian, Gmail, …) lewat `/mcp` di Claude. ID Slack dan Jira dicari sendiri pas pertama kali dipakai.
+3. `gh auth login`, terus login konektor (Slack, Atlassian, Gmail, …) lewat `/mcp` di Claude. ID Slack dicari sendiri pas pertama kali dipakai. Tiket Jira diambil dari semua site yang kebuka di konektor Atlassian claude.ai maupun plugin `atlassian`, jadi tiap komputer ngikutin login-nya sendiri.
 4. Codex nanya "Hooks need review" pas pertama jalan? Itu hook leader/worker dari sini. Cek isinya, terus pilih "Trust all and continue".
 5. Browser Harness butuh remote debugging Chrome dinyalain.
 

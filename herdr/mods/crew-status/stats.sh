@@ -16,3 +16,11 @@ for d in /sys/bus/pci/devices/*; do
   fi
 done
 echo "disk $(df -kP / | awk 'NR == 2 { print $2, $4 }')"
+# macOS has no /proc: processor and memory come from here (KB, like /proc/meminfo), the battery from pmset.
+if [ "$(uname)" = Darwin ]; then
+  echo "cpu $(ps -A -o %cpu= | awk -v n="$(sysctl -n hw.ncpu)" '{ s += $1 } END { printf "%.0f", s / n }')"
+  vm_stat | awk -v total="$(sysctl -n hw.memsize)" -v swap="$(sysctl -n vm.swapusage | awk '{ print $6 }')" '
+    /page size of/ { page = $8 } /Pages (free|inactive|speculative|purgeable):/ { free += $NF }
+    END { printf "mem %d %d %d\n", total / 1024, free * page / 1024, swap * 1024 }'
+  pmset -g batt | awk '/InternalBattery/ { match($0, /[0-9]+%/); print "bat", substr($0, RSTART, RLENGTH - 1), /discharging/ ? "Discharging" : "Charging" }'
+fi

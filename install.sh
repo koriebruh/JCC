@@ -145,7 +145,7 @@ tools() {
   if uv tool list 2>/dev/null | grep -q '^agent-reach ' || ! have agent-reach; then
     run uv tool install --upgrade https://github.com/Panniantong/agent-reach/archive/main.zip
   fi
-  have agent-reach && run agent-reach skill --install
+  have agent-reach && run agent-reach skill link "$HOME/.claude/skills"
 
   # GitNexus — code knowledge graph + MCP. Per project: `gitnexus analyze`.
   run npm install -g gitnexus@latest &&
@@ -276,6 +276,30 @@ herdr() {
   }
   for f in "$src"/mods/*; do put "$f" "$app/mods/$(basename "$f")"; done
   for f in "$src"/layouts/*; do put "$f" "$app/layouts/$(basename "$f")"; done
+  # The new layout keeps the look picked in Appearance: the background and the glass of the cards.
+  if [ -f "$old/crew.json" ]; then
+    python3 - "$old/crew.json" "$app/layouts/crew.json" <<'PY' || FAILED+=("keep the Appearance of the layout Crew")
+import json, os, sys
+old, new = (json.load(open(p)) for p in sys.argv[1:])
+def nodes(n, out):
+    if n.get("id"): out[n["id"]] = n
+    for c in n.get("children", []): nodes(c, out)
+    return out
+was, now = nodes(old, {}), nodes(new, {})
+if "background" in old: new["background"] = old["background"]
+for id in ("sidebar", "panel", "status"):
+    for key in ("background", "border", "radius", "shadow"):
+        if id in was and id in now and key in was[id]: now[id][key] = was[id][key]
+pane = lambda d: d.get("main", {}).get("content", {}).get("pane")
+if pane(was) and pane(now):
+    for key in ("background", "border", "radius", "focus"):
+        if key in pane(was): pane(now)[key] = pane(was)[key]
+if old.get("colors", {}).get("popover") and "colors" in new: new["colors"]["popover"] = old["colors"]["popover"]
+with open(sys.argv[2] + ".new", "w") as f:
+    f.write(json.dumps(new, indent=2, ensure_ascii=False) + "\n")
+os.replace(sys.argv[2] + ".new", sys.argv[2])
+PY
+  fi
   for f in "$src"/themes/*; do put "$f" "$app/themes/$(basename "$f")"; done
   put "$src/bin/crew" "$bin/crew"; chmod +x "$bin/crew"
   put "$src/crew/leader.md" "$crew/leader.md"

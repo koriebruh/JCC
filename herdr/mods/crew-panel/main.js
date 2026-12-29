@@ -406,7 +406,7 @@ export default class Crew extends View {
     const bar = {
       you: () => [you ? `${you} waiting` : "", this.action(t, "you-refresh", "refresh", "Refresh decisions and GitHub", (cx) => { hub()?.needs().catch(() => {}); this.load(cx); }, this.loading)],
       prs: () => [d ? `updated ${ago(gh.at)}` : "asking GitHub…", this.action(t, "pr-refresh", "refresh", "Refresh GitHub", (cx) => this.load(cx), this.loading)],
-      jira: () => [this.since(this.jira, this.busy.jira), this.action(t, "jira-refresh", "refresh", "Refresh from Jira. Uses a small Claude call, about 10 s.", (cx) => this.loadJira(cx, true), this.busy.jira)],
+      jira: () => [this.since(this.jira, this.busy.jira), this.action(t, "jira-refresh", "refresh", "Refresh from every Jira site your Atlassian logins reach. Uses two small Claude calls, about 25 s.", (cx) => this.loadJira(cx, true), this.busy.jira)],
       slack: () => [this.since(this.slack, this.busy.slack),
         this.action(t, "slack-filter", "filter", "Choose channels and keywords", (cx) => {
           this.choosing = !this.choosing;
