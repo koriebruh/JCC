@@ -53,6 +53,8 @@ export default class Status extends View {
           s.battery = got.bat ? { level: Number(got.bat[0]), charging: got.bat[1] !== "Discharging" } : null;
           s.gpu = !got.gpu ? null : got.gpu[0] === "asleep" ? "asleep" : { use: +got.gpu[0], used: +got.gpu[1], total: +got.gpu[2], temp: +got.gpu[3] };
           s.disk = got.disk ? { total: +got.disk[0], free: +got.disk[1] } : null;
+          if (!stat && got.cpu) s.cpu = +got.cpu[0];
+          if (!mem && got.mem) s.mem = { total: +got.mem[0], free: +got.mem[1], swap: +got.mem[2] };
         }
         if (n % 15 === 0) {
           const r = await exec(`${home()}/.local/bin/crew`, ["usage"], { cwd: home(), timeout: 60000 });

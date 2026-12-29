@@ -934,15 +934,9 @@ def learn(*names):
     cfg = config()
     if all(cfg.get(n) for n in names):
         return cfg
-    if "slack_user" in names:
-        [raw] = connector_calls([(SLACK + "read_user_profile", {})])
-        m = re.search(r"User ID: ?(\w+)", raw)
-        found = {"slack_user": m[1]} if m else {}
-    else:
-        [raw] = connector_calls([("mcp__claude_ai_Atlassian__getAccessibleAtlassianResources", {})])
-        cloud, site = re.search(r'"id": ?"([0-9a-f-]{36})"', raw), re.search(r'"url": ?"(https://[\w.-]+)"', raw)
-        found = {"jira_cloud_id": cloud[1], "jira_site": site[1]} if cloud and site else {}
-        found["jira_jql"] = cfg.get("jira_jql") or "statusCategory != Done AND assignee = currentUser() ORDER BY updated DESC"
+    [raw] = connector_calls([(SLACK + "read_user_profile", {})])
+    m = re.search(r"User ID: ?(\w+)", raw)
+    found = {"slack_user": m[1]} if m else {}
     if any(not (cfg.get(n) or found.get(n)) for n in names):
         sys.exit(f"Not connected yet: log in with /mcp in Claude, or fill in {', '.join(names)} in {CONF / 'config.json'}")
     cfg = {**found, **{k: v for k, v in cfg.items() if v}}
@@ -950,25 +944,48 @@ def learn(*names):
     return cfg
 
 
+# The Atlassian connectors: claude.ai's and the atlassian plugin's. Each can be logged in to other sites.
+ATLASSIAN = ["mcp__claude_ai_Atlassian__", "mcp__plugin_atlassian_atlassian__"]
+
+
 def cmd_jira(a):
     cache = DATA / "jira.json"
     if a.refresh:
         with refreshing("jira"):
-            cfg = learn("jira_cloud_id", "jira_site", "jira_jql")
-            [raw] = connector_calls([("mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql", {
-                "cloudId": cfg["jira_cloud_id"], "jql": cfg["jira_jql"], "fields": ["summary", "status", "updated", "assignee", "priority"], "maxResults": 50, "responseContentFormat": "markdown"})])
-            write(cache, json.dumps({"at": time.time(), "issues": jira_issues(raw, cfg["jira_site"])}, ensure_ascii=False))
+            jql = config().get("jira_jql") or "statusCategory != Done AND assignee = currentUser() ORDER BY updated DESC"
+            # The sites are asked every time, not saved: logins differ per computer and change.
+            sites = {}
+            for prefix, raw in zip(ATLASSIAN, connector_calls([(p + "getAccessibleAtlassianResources", {}) for p in ATLASSIAN])):
+                for cloud, url in jira_sites(raw):
+                    sites.setdefault(url, (prefix, cloud))
+            if not sites:
+                sys.exit("No Jira site: log in to Atlassian with /mcp in Claude")
+            fields = ["summary", "status", "updated", "assignee", "priority"]
+            raws = connector_calls([(p + "searchJiraIssuesUsingJql", {"cloudId": cloud, "jql": jql, "fields": fields, "maxResults": 50, "responseContentFormat": "markdown"})
+                                    for p, cloud in sites.values()])
+            issues = [i for url, raw in zip(sites, raws) if raw for i in jira_issues(raw, url)]
+            write(cache, json.dumps({"at": time.time(), "issues": issues}, ensure_ascii=False))
     print(cache.read_text() if cache.exists() else '{"at": null, "issues": []}')
+
+
+def jira_sites(raw):
+    """(cloud id, url) of each Jira site in a resource list: claude.ai's is a list, the plugin's {"data": {"resources": [...]}}."""
+    try:
+        data = json.loads(raw or "")
+        rows = data["data"]["resources"] if isinstance(data, dict) else data
+        return [(r.get("id") or r["cloudId"], r["url"].rstrip("/")) for r in rows if "jira" in json.dumps(r.get("products") or r.get("scopes") or [])]
+    except (ValueError, KeyError, TypeError):
+        return []
 
 
 def jira_issues(raw, site):
     data = json.loads(raw)
-    found = data["issues"]
+    found = data.get("data", data)["issues"]
     out = []
     for i in found["nodes"] if isinstance(found, dict) else found:
         x = i["fields"]
         if re.fullmatch(r"[A-Z][A-Z0-9_]+-\d+", i["key"]):
-            out.append({"key": i["key"], "summary": x["summary"], "status": x["status"]["name"], "started": x["status"]["statusCategory"]["key"] == "indeterminate",
+            out.append({"key": i["key"], "summary": x["summary"], "status": x["status"]["name"], "started": x["status"]["statusCategory"].get("key", x["status"]["statusCategory"].get("name")) in ("indeterminate", "In Progress"),
                         "mine": bool(x.get("assignee")), "updated": x.get("updated", ""), "priority": (x.get("priority") or {}).get("name"), "url": f"{site}/browse/{i['key']}"})
     return out
 
@@ -1071,6 +1088,7 @@ def cmd_slack(a):
 READS = {
     "claude.ai Slack": ["slack_search_public_and_private", "slack_search_users", "slack_search_channels", "slack_list_user_channels", "slack_read_channel", "slack_read_thread", "slack_read_user_profile", "slack_read_canvas"],
     "claude.ai Atlassian": ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue", "search", "getConfluencePage", "searchConfluenceUsingCql"],
+    "plugin:atlassian:atlassian": ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue", "search", "getConfluenceContent", "searchConfluence"],
     "claude.ai Gmail": ["search_threads", "get_thread", "get_message"],
     "claude.ai Google Docs": ["read_doc"],
     "claude.ai Meetings": ["list_meetings", "get_meeting", "get_meeting_action_items", "get_meeting_transcript"],
